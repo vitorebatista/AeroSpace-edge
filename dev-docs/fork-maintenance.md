@@ -40,7 +40,9 @@ Maintainer runbook for the `vitorebatista/AeroSpace-edge` fork. All credit for A
   skipped: `c548c7f8` (`Monitor` → `MonitorInfo` rename, part of the "track upstream main" milestone)
   and `ae2aa7aa` (upstream-only PR-labelling CI) — and 17 new open PRs, of which it ported #2244,
   #2232, #2211, #2228 and #2225 as fork PRs #55–#59.
-- **Released:** `v1.18.2` (cut 2026-11-28): fork PRs #103 (no launch crash once the build's source
+- **Released:** `v1.18.3` (cut 2026-12-11): fork PR #105, no crash after waking from sleep or
+  connecting a display (a workspace was left on a monitor a rearrangement dropped). Lean build (app + CLI).
+  Previous: `v1.18.2` (cut 2026-11-28): fork PRs #103 (no launch crash once the build's source
   tree is gone) and #101 (duplicate-instance guard). Lean build (app + CLI).
   Previous: `v1.18.1` (cut 2026-11-13): fork PR #99, `move-workspace-to-monitor` no longer undoes
   itself (1.18 regression from upstream's monitor tree). Lean build (app + CLI).
