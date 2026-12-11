@@ -26,6 +26,17 @@ The last upstream `main` commit merged into the fork (`0921fb81`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
+## v1.18.3 (2026-12-11)
+
+One crash fix, no new behavior. Fork-original, no backports.
+
+- **No crash after waking from sleep or connecting a display.** A tree node holds its parent weakly,
+  and the monitor map is the only owner of a `Monitor`. While the screens were reconfiguring, a
+  workspace could be bound to a monitor the rearrangement had just dropped, so it lost its parent and
+  the next hotkey crashed in `Workspace.workspaceMonitorInfo`. A dropped monitor now refuses
+  workspaces, and a workspace that has lost its monitor is moved to its assigned (or the main)
+  monitor instead of crashing. (fork PR #105)
+
 ## v1.18.2 (2026-11-28)
 
 Two user-facing fixes, no new behavior. Fork-original, no backports.
