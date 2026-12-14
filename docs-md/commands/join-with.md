@@ -16,22 +16,44 @@ aerospace-edge join-with [-h|--help] [--window-id <window-id>] (left|down|up|rig
 
 ## Description
 
+If the nearest node in the specified direction is a window, a new container with the opposite orientation is created, and both windows are put into it.
+
+If the nearest node in the specified direction is a container, no new container is created. Instead, the focused window is moved into that container the same way as [`move`](move.md) does it.
+
 ## Examples
 
-Given this layout
+1.  Given this layout
 
-    h_tiles
-    ├── window 1
-    ├── window 2 (focused)
-    └── window 3
-
-`join-with right` will result in the following layout
-
-    h_tiles
-    ├── window 1
-    └── v_tiles
+        h_tiles
+        ├── window 1
         ├── window 2 (focused)
         └── window 3
+
+    `join-with right` will result in the following layout
+
+        h_tiles
+        ├── window 1
+        └── v_tiles
+            ├── window 2 (focused)
+            └── window 3
+
+2.  Given this layout
+
+        h_tiles
+        ├── window 1
+        ├── window 2 (focused)
+        └── v_tiles
+            ├── window 3 (most recently focused in its container)
+            └── window 4
+
+    `join-with right` will result in the following layout
+
+        h_tiles
+        ├── window 1
+        └── v_tiles
+            ├── window 3
+            ├── window 2 (focused)
+            └── window 4
 
 !!! note
 

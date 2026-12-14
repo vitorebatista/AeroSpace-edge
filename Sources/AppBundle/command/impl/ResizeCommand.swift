@@ -14,7 +14,7 @@ struct ResizeCommand: Command {
             let topLeftCorner = rect.topLeftCorner
             let monitorRect = target.workspace.workspaceMonitorInfo.rect
 
-            let computeTopLeftCornerAndSize = { (diffSize: CGSize) -> (CGPoint, CGSize) in
+            let computeTopLeftCornerAndSize = { (diffSize: CGSize) -> (Point, CGSize) in
                 let newX = if topLeftCorner.x + size.width + diffSize.width / 2 > monitorRect.maxX {
                     max(monitorRect.minX, monitorRect.maxX - size.width - diffSize.width)
                 } else {
@@ -27,7 +27,7 @@ struct ResizeCommand: Command {
                     topLeftCorner.y - diffSize.height / 2
                 }
 
-                return (CGPoint(x: newX, y: newY), CGSize(width: size.width + diffSize.width, height: size.height + diffSize.height))
+                return (Point(x: newX, y: newY), CGSize(width: size.width + diffSize.width, height: size.height + diffSize.height))
             }
 
             let isWidthDominant = size.width >= size.height
@@ -40,7 +40,7 @@ struct ResizeCommand: Command {
                 case (.subtract(let unit), _): -CGFloat(unit)
             }
 
-            let newTopLeftCorner: CGPoint
+            let newTopLeftCorner: Point
             let newSize: CGSize
             switch args.dimension.val {
                 case .width:

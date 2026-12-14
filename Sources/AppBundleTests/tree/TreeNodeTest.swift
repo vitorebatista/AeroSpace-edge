@@ -84,8 +84,16 @@ struct TreeNodeTest {
     @Test func testBindWeightAuto_onlyTombstoneSiblings() {
         let root = Workspace.get(byName: name).rootTilingContainer
         TestWindow.new(id: 1, parent: root, adaptiveWeight: 10).lifeStatus = .dead
+        TestWindow.new(id: 2, parent: root, adaptiveWeight: 20).lifeStatus = .invisible
 
-        let window = TestWindow.new(id: 2, parent: root, adaptiveWeight: WEIGHT_AUTO)
+        let window = TestWindow.new(id: 3, parent: root, adaptiveWeight: WEIGHT_AUTO)
+        assertEquals(window.getWeight(root.orientation), 15) // (10 + 20) / 2
+    }
+
+    @Test func testBindWeightAuto_noSiblings() {
+        let root = Workspace.get(byName: name).rootTilingContainer
+
+        let window = TestWindow.new(id: 1, parent: root, adaptiveWeight: WEIGHT_AUTO)
         assertEquals(window.getWeight(root.orientation), 1)
     }
 
@@ -204,5 +212,27 @@ struct TreeNodeTest {
         config.enableNormalizationFlattenContainers = true
         workspace.normalizeContainers()
         #expect(workspace.rootTilingContainer.children.singleOrNil() is TestWindow)
+    }
+
+    @Test func testMostRecentWindowRecursive_skipsEmptyFloatingContainer() {
+        let workspace = Workspace.get(byName: name)
+        var window2: Window!
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            window2 = TestWindow.new(id: 2, parent: $0)
+            TestWindow.new(id: 3, parent: $0)
+        }
+        window2.markAsMostRecentChild()
+        TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer).unbindFromParent()
+
+        assertEquals(workspace.mostRecentWindowRecursive, window2)
+    }
+
+    @Test func testMostRecentWindowRecursive_skipsEmptyRootTilingContainer() {
+        let workspace = Workspace.get(byName: name)
+        let floating = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer).unbindFromParent()
+
+        assertEquals(workspace.mostRecentWindowRecursive, floating)
     }
 }

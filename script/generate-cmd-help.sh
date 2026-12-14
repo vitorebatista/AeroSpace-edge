@@ -3,7 +3,9 @@
 # docs-md/commands/*.md page.
 cd "$(dirname "$0")/.."
 
-out_file="${1:-./Sources/Common/cmdHelpGenerated.swift}"
+final_file="${1:-./Sources/Common/cmdHelpGenerated.swift}"
+# Write to a temp file and replace only on change, so the mtime (and the incremental build) is kept
+out_file="$final_file.tmp"
 
 aerospace_prefix="aerospace-edge"
 ____usage_prefix="   USAGE:"
@@ -29,3 +31,5 @@ for file in docs-md/commands/*.md; do
         sed "\$ s/$/\n${triple_quote}/" | \
         sed '2,$ s/^/    /' >> "$out_file"
 done
+
+if cmp -s -- "$out_file" "$final_file"; then rm -- "$out_file"; else mv -- "$out_file" "$final_file"; fi

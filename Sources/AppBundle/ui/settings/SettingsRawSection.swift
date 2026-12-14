@@ -63,8 +63,8 @@ struct SettingsRawSection: View {
             Text("Checked as its own fragment — Save validates the whole config file.")
                 .font(.caption2).foregroundStyle(.secondary)
         }
-        .onChange(of: text) { _ in revalidate() }
-        .onChange(of: preamble) { _ in revalidate() }
+        .onChangeCompat(of: text) { _ in revalidate() }
+        .onChangeCompat(of: preamble) { _ in revalidate() }
     }
 
     private func revalidate() { parseStatus = parseRawSectionFragment(preamble: preamble, text: text) }

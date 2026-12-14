@@ -7,7 +7,7 @@ import Testing
 struct MapConcurrentlyTest {
     // Later elements finish first, the result must still follow the input order
     @Test func testPreservesOrder() async throws {
-        let result = try await [30, 20, 10, 0].mapConcurrently { (ms: Int) in
+        let result = try await [30, 20, 10, 0].mapConcurrentlyOnMain(.cancellable) { (ms: Int) in
             try await Task.sleep(for: .milliseconds(ms))
             return ms * 2
         }
@@ -15,13 +15,13 @@ struct MapConcurrentlyTest {
     }
 
     @Test func testEmpty() async throws {
-        assertEquals(try await [Int]().mapConcurrently { $0 }, [])
+        assertEquals(try await [Int]().mapConcurrentlyOnMain(.cancellable) { $0 }, [])
     }
 
     @Test func testRethrows() async {
         struct Boom: Error {}
         do {
-            _ = try await [1, 2, 3].mapConcurrently { (x: Int) -> Int in
+            _ = try await [1, 2, 3].mapConcurrentlyOnMain(.cancellable) { (x: Int) -> Int in
                 if x == 2 { throw Boom() }
                 return x
             }

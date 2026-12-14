@@ -28,7 +28,10 @@ struct FocusCommand: Command {
                 restoreFloatingWindows(floatingWindows: floatingWindows, workspace: target.workspace)
             }
         }
+        return _run(target, io)
+    }
 
+    @MainActor private func _run(_ target: LiveFocus, _ io: CmdIo) -> BinaryExitCode {
         switch args.target {
             case .direction(let direction):
                 let window = target.windowOrNil
@@ -134,50 +137,45 @@ struct FocusCommand: Command {
     defer {
         mruBefore?.markAsMostRecentChild()
     }
-    var _floatingWindows: [FloatingWindowData] = []
-    for window in workspace.floatingWindows {
-        // todo bug: we shouldn't access ax api here. What if the window was moved but it wasn't committed to ax yet?
-        guard let center = try? await window.getCenter(.nonCancellable) else { continue }
-        // getCenter is a suspension point. Another focus command could have unbound the window in the meantime
-        // https://github.com/nikitabobko/AeroSpace/issues/1311
-        guard window.parent === workspace.floatingWindowsContainer else { continue }
-
-        let tilingParent: TilingContainer
-        let index: Int
-        if let target = center.coerce(in: workspace.workspaceMonitorInfo.visibleRectPaddedByOuterGaps)?
-            .findWindowRecursively(in: workspace.rootTilingContainer, virtual: true, fullscreenCoversAll: false)
-        {
-            guard let targetCenter = try? await target.getCenter(.nonCancellable) else { continue }
-            // getCenter is a suspension point. Another focus command could have unbound the window in the meantime
-            // https://github.com/nikitabobko/AeroSpace/issues/1311
-            guard window.parent === workspace.floatingWindowsContainer else { continue }
-            guard let _tilingParent = target.parent as? TilingContainer else { continue }
-            tilingParent = _tilingParent
-            index = switch tilingParent.layout {
-                case .tiles:
-                    center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
-                        ? target.ownIndex(in: .all).orDie() + 1
-                        : target.ownIndex(in: .all).orDie()
-                case .accordion:
-                    center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
-                        ? tilingParent.children.count
-                        : 0
-            }
-        } else {
-            index = 0
-            tilingParent = workspace.rootTilingContainer
+    let floatingWindowsWithTheirCenters = try? await workspace.floatingWindows
+        .mapConcurrentlyOnMain(.nonCancellable) { @MainActor @Sendable window in
+            // todo bug: we shouldn't access ax api here. What if the window was moved but it wasn't committed to ax yet?
+            (try? await window.getCenter(.nonCancellable)).map { (window, $0) }
         }
+        .filterNotNil()
+    guard let floatingWindowsWithTheirCenters else { return [] }
 
-        _floatingWindows.append(FloatingWindowData(
-            window: window,
-            center: center,
-            tilingParent: tilingParent,
-            index: index,
-        ))
-    }
-    // Equal projections are possible (e.g. native macOS tiled windows). The order of such windows must not
-    // depend on the previous tree state, otherwise `focus dfs-next` toggles between them instead of cycling
-    let floatingWindows: [FloatingWindowData] = _floatingWindows
+    let floatingWindows: [FloatingWindowData] = floatingWindowsWithTheirCenters
+        .filter { $0.0.parent === workspace.floatingWindowsContainer }
+        .compactMap { (window, center) -> FloatingWindowData? in
+            let tilingParent: TilingContainer
+            let index: Int
+            if let target = center.coerce(in: workspace.workspaceMonitorInfo.visibleRectPaddedByOuterGaps)?
+                .findWindowRecursively(in: workspace.rootTilingContainer, virtual: true, fullscreenCoversAll: false)
+            {
+                guard let targetCenter = target.lastAppliedLayoutVirtualRect?.center else { return nil }
+                guard let _tilingParent = target.parent as? TilingContainer else { return nil }
+                tilingParent = _tilingParent
+                index = switch tilingParent.layout {
+                    case .tiles:
+                        center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
+                            ? target.ownIndex(in: .all).orDie() + 1
+                            : target.ownIndex(in: .all).orDie()
+                    case .accordion:
+                        center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
+                            ? tilingParent.children.count
+                            : 0
+                }
+            } else {
+                index = 0
+                tilingParent = workspace.rootTilingContainer
+            }
+
+            // Binding happens below, after the last suspension point
+            return FloatingWindowData(window: window, center: center, tilingParent: tilingParent, index: index)
+        }
+        // Equal projections are possible (e.g. native macOS tiled windows). The order of such windows must not
+        // depend on the previous tree state, otherwise `focus dfs-next` toggles between them instead of cycling
         .sorted {
             let lhsProjection = $0.center.getProjection($0.tilingParent.orientation)
             let rhsProjection = $1.center.getProjection($1.tilingParent.orientation)
@@ -219,7 +217,7 @@ struct FocusCommand: Command {
 
 private struct FloatingWindowData {
     let window: Window
-    let center: CGPoint
+    let center: Point
 
     var tilingParent: TilingContainer
     var adaptiveWeight: CGFloat = WEIGHT_DOESNT_MATTER

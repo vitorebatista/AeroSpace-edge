@@ -12,10 +12,13 @@ let axMessagingTimeoutSeconds: Float = 1.5
 /// The replacement models activation as a *transfer* — the app currently holding focus (us, since a
 /// hotkey or a CLI call got us here) yields it to the target — and the window server honours that.
 ///
-/// Falls back to the old call when the new one declines, so behaviour on macOS 13 is unchanged.
+/// Falls back to a plain `activate()` (upstream's macOS 14 spelling) when the transfer is declined.
+/// macOS 13 keeps the old call.
 func nativeActivate(_ nsApp: NSRunningApplication) {
     if #available(macOS 14, *) {
-        if nsApp.activate(from: .current) { return }
+        if !nsApp.activate(from: .current) { nsApp.activate() }
+    } else {
+        // Deprecated since #macos14
+        nsApp.activate(options: .activateIgnoringOtherApps)
     }
-    nsApp.activate(options: .activateIgnoringOtherApps)
 }

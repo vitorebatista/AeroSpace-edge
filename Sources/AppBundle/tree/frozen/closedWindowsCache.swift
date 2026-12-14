@@ -11,7 +11,7 @@ import Common
 
 struct FrozenMonitor: Sendable, Codable {
     let visibleWorkspace: String
-    let topLeftCorner: CGPoint
+    let topLeftCorner: Point
     let workspaces: [FrozenWorkspace]
 
     @MainActor init(_ monitor: Monitor) {
@@ -26,9 +26,11 @@ struct FrozenWorkspace: Sendable, Codable {
     let rootTilingNode: FrozenContainer
     let floatingWindows: [FrozenWindow]
     let macosUnconventionalWindows: [FrozenWindow]
+    let mostRecentWindowId: OpaqueWindowId?
 
     @MainActor init(_ workspace: Workspace) {
         name = workspace.name
+        mostRecentWindowId = workspace.mostRecentWindowRecursive?.windowId
         rootTilingNode = FrozenContainer(workspace.rootTilingContainer)
         floatingWindows = workspace.floatingWindows.map(FrozenWindow.init)
         macosUnconventionalWindows =
@@ -49,8 +51,12 @@ struct FrozenWorkspace: Sendable, Codable {
     )
 }
 
+@MainActor func isInClosedWindowsCache(_ windowId: OpaqueWindowId) -> Bool {
+    closedWindowsCache.windowIds.contains(windowId)
+}
+
 @MainActor func restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: Window) async throws -> Bool {
-    if !closedWindowsCache.windowIds.contains(newlyDetectedWindow.windowId) {
+    if !isInClosedWindowsCache(newlyDetectedWindow.windowId) {
         return false
     }
     try await applyFrozenWorld(closedWindowsCache) { MacWindow.get(byId: $0.id) }
@@ -81,7 +87,12 @@ struct FrozenWorkspace: Sendable, Codable {
             prevRoot.unbindFromParent()
             restoreTreeRecursive(frozenContainer: frozenWorkspace.rootTilingNode, parent: workspace, index: INDEX_BIND_LAST, resolve: resolve)
             for window in (potentialOrphans - workspace.rootTilingContainer.allLeafWindowsRecursive) {
-                try await window.relayoutWindow(on: workspace, .cancellable, forceTile: true)
+                _ = try await window.relayoutWindow(on: workspace, .cancellable, forceTile: true)
+            }
+            if let mostRecentWindow = frozenWorkspace.mostRecentWindowId.flatMap({ MacWindow.get(byId: $0) }),
+               mostRecentWindow.nodeWorkspace == workspace
+            {
+                mostRecentWindow.markAsMostRecentChild()
             }
         }
 
@@ -101,6 +112,11 @@ private func restoreTreeRecursive(frozenContainer: FrozenContainer, parent: NonL
         frozenContainer.layout,
         index: index,
     )
+    defer {
+        for index in frozenContainer.childIndicesInMruOrder.reversed() {
+            container.children.getOrNil(atIndex: index)?.markAsMostRecentChild()
+        }
+    }
 
     for (index, child) in frozenContainer.children.enumerated() {
         switch child {

@@ -8,6 +8,7 @@ enum FrozenTreeNode: Sendable, Codable {
 
 struct FrozenContainer: Sendable, Codable {
     let children: [FrozenTreeNode]
+    let childIndicesInMruOrder: [Int]
     let layout: Layout
     let orientation: Orientation
     let weight: CGFloat
@@ -28,6 +29,7 @@ struct FrozenContainer: Sendable, Codable {
                     illegalChildParentRelation(child: $0, parent: container)
             }
         }
+        childIndicesInMruOrder = container._mruChildren.compactMap { container.children.firstIndex(of: $0) }
         layout = container.layout
         orientation = container.orientation
         weight = getWeightOrNil(container) ?? 1

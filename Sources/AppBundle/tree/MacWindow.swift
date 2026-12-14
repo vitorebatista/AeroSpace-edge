@@ -3,7 +3,7 @@ import Common
 
 final class MacWindow: Window {
     let macApp: MacApp
-    private var prevUnhiddenProportionalPositionInsideWorkspaceRect: CGPoint?
+    private var prevUnhiddenProportionalPositionInsideWorkspaceRect: Point?
     var isSticky: Bool = false // fork: `layout sticky` (floating windows that follow the visible workspace of their monitor)
 
     @MainActor private init(
@@ -26,7 +26,7 @@ final class MacWindow: Window {
     /// for many windows concurrently ahead of the serial registration loop. (fork 62e757a1)
     struct AxSnapshot: Sendable {
         let rect: Rect?
-        let windowType: AxUiElementWindowType
+        let windowType: ResOrTimeout<AxUiElementWindowType>
     }
 
     /// Read the per-window AX data for every window in `mapping` that isn't registered yet. One task
@@ -34,11 +34,11 @@ final class MacWindow: Window {
     /// its own AX thread, so the round-trips of different apps overlap instead of being serialized by
     /// the caller's `await`. (fork 62e757a1)
     @MainActor
-    static func prefetchAxSnapshots(_ mapping: [MacApp: [OpaqueWindowId: WindowLifeStatus]]) async throws -> [OpaqueWindowId: AxSnapshot] {
+    static func prefetchAxSnapshots(_ mapping: [MacApp: ResOrTimeout<[OpaqueWindowId: WindowLifeStatus]>]) async throws -> [OpaqueWindowId: AxSnapshot] {
         try await withThrowingTaskGroup(of: (OpaqueWindowId, AxSnapshot).self, returning: [OpaqueWindowId: AxSnapshot].self) { group in
             for (app, windowIds) in mapping {
-                for windowId in windowIds.keys where allWindowsMap[windowId] == nil {
-                    try checkCancellation()
+                for windowId in (windowIds.valueOrNilIfTimeout ?? [:]).keys where allWindowsMap[windowId] == nil {
+                    try checkCancellation(.cancellable)
                     group.addTask { @Sendable @MainActor in
                         let rect = try await app.getAxRect(windowId, .cancellable)
                         let windowLevel = try await app.getWindowLevel(windowId, .cancellable)
@@ -57,7 +57,7 @@ final class MacWindow: Window {
 
     @MainActor
     @discardableResult
-    static func getOrRegister(windowId: OpaqueWindowId, macApp: MacApp, snapshot: AxSnapshot? = nil) async throws -> MacWindow {
+    static func getOrRegister(windowId: OpaqueWindowId, macApp: MacApp, snapshot: AxSnapshot? = nil) async throws -> MacWindow? {
         if let existing = allWindowsMap[windowId] { return existing }
         let rect: Rect? = if let snapshot {
             snapshot.rect
@@ -74,6 +74,7 @@ final class MacWindow: Window {
             .cancellable,
             windowType: snapshot?.windowType,
         )
+        guard let data = data.valueOrNilIfTimeout else { return nil }
 
         // atomic synchronous section
         if let existing = allWindowsMap[windowId] { return existing }
@@ -107,7 +108,7 @@ final class MacWindow: Window {
         prevUnhiddenProportionalPositionInsideWorkspaceRect = .zero
         // Single non-blocking AX move to the bottom-right corner, mirroring hideInCorner's offscreen target.
         let s = lastFloatingSize ?? .zero
-        let corner = nodeMonitorInfo.visibleRect.bottomRightCorner + CGPoint(x: 1, y: 1) - CGPoint(x: s.width, y: 0)
+        let corner = nodeMonitorInfo.visibleRect.bottomRightCorner + Point(x: 1, y: 1) - Point(x: s.width, y: 0)
         setAxFrame(corner, nil)
     }
 
@@ -123,11 +124,11 @@ final class MacWindow: Window {
     //     return "Window(\(description))"
     // }
 
-    func isWindowHeuristic(_ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> Bool { // todo cache
+    func isWindowHeuristic(_ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> ResOrTimeout<Bool> { // todo cache
         try await macApp.isWindowHeuristic(windowId, windowLevel, cm)
     }
 
-    func isDialogHeuristic(_ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> Bool { // todo cache
+    func isDialogHeuristic(_ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> ResOrTimeout<Bool> { // todo cache
         try await macApp.isDialogHeuristic(windowId, windowLevel, cm)
     }
 
@@ -241,12 +242,12 @@ final class MacWindow: Window {
         return true
     }
 
-    private func floatingPositionSnapshot(windowRect: Rect, workspaceRect: Rect, visibleRect: Rect) -> CGPoint? {
+    private func floatingPositionSnapshot(windowRect: Rect, workspaceRect: Rect, visibleRect: Rect) -> Point? {
         if workspaceRect.width <= 0 || workspaceRect.height <= 0 { return nil }
 
         let topLeftCorner = windowRect.topLeftCorner
         let absolutePoint = topLeftCorner - workspaceRect.topLeftCorner
-        let snapshot = CGPoint(x: absolutePoint.x / workspaceRect.width, y: absolutePoint.y / workspaceRect.height)
+        let snapshot = Point(x: absolutePoint.x / workspaceRect.width, y: absolutePoint.y / workspaceRect.height)
 
         // Reject positions that look like AeroSpace hide corners.
         // Hide corners place window's top-left at visible monitor bottom edge, sometimes outside X bounds.
@@ -267,18 +268,18 @@ final class MacWindow: Window {
         // Don't move a floating window to a hide corner unless we know how to restore it.
         guard try await saveFloatingPositionIfNeeded() else { return }
         guard !screenSleepWakeInProgress else { return }
-        let p: CGPoint
+        let p: Point
         switch corner {
             case .bottomLeftCorner:
                 guard let s = try await getAxSize(.cancellable) else { fallthrough }
                 // Zoom will jump off if you do one pixel offset https://github.com/nikitabobko/AeroSpace/issues/527
                 // todo this ad hoc won't be necessary once I implement optimization suggested by Zalim
-                let onePixelOffset = macApp.appId == .zoom ? .zero : CGPoint(x: 1, y: -1)
-                p = nodeMonitorInfo.visibleRect.bottomLeftCorner + onePixelOffset + CGPoint(x: -s.width, y: 0)
+                let onePixelOffset = macApp.appId == .zoom ? .zero : Point(x: 1, y: -1)
+                p = nodeMonitorInfo.visibleRect.bottomLeftCorner + onePixelOffset + Point(x: -s.width, y: 0)
             case .bottomRightCorner:
                 // Zoom will jump off if you do one pixel offset https://github.com/nikitabobko/AeroSpace/issues/527
                 // todo this ad hoc won't be necessary once I implement optimization suggested by Zalim
-                let onePixelOffset = macApp.appId == .zoom ? .zero : CGPoint(x: 1, y: 1)
+                let onePixelOffset = macApp.appId == .zoom ? .zero : Point(x: 1, y: 1)
                 p = nodeMonitorInfo.visibleRect.bottomRightCorner - onePixelOffset
         }
         // The window is being moved away from whatever layoutRecursive last applied to it, so that record is now
@@ -309,7 +310,7 @@ final class MacWindow: Window {
                 newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
                 newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
 
-                setAxFrame(CGPoint(x: newX, y: newY), nil)
+                setAxFrame(Point(x: newX, y: newY), nil)
                 self.prevUnhiddenProportionalPositionInsideWorkspaceRect = nil
             case .tiling, .rootTilingContainer:
                 // Tiling windows are positioned by layoutRecursive, safe to clear.
@@ -330,7 +331,7 @@ final class MacWindow: Window {
         try await macApp.getAxSize(windowId, cm)
     }
 
-    override func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) {
+    override func setAxFrame(_ topLeft: Point?, _ size: CGSize?) {
         macApp.setAxFrame(windowId, topLeft, size)
     }
 
@@ -341,11 +342,13 @@ final class MacWindow: Window {
 
 extension Window {
     @MainActor
-    func relayoutWindow(on workspace: Workspace, _ cm: CancellationMode, forceTile: Bool = false) async throws {
-        let data = forceTile
-            ? unbindAndGetBindingDataForNewTilingWindow(workspace, window: self)
+    func relayoutWindow(on workspace: Workspace, _ cm: CancellationMode, forceTile: Bool = false) async throws -> ResOrTimeout<Void> {
+        let data: ResOrTimeout<BindingData> = forceTile
+            ? .succ(unbindAndGetBindingDataForNewTilingWindow(workspace, window: self))
             : try await unbindAndGetBindingDataForNewWindow(self.asMacWindow().windowId, self.asMacWindow().macApp, workspace, window: self, cm)
+        guard let data = data.valueOrNilIfTimeout else { return .timeout }
         bind(to: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
+        return .succ(())
     }
 }
 
@@ -357,17 +360,19 @@ private func unbindAndGetBindingDataForNewWindow(
     _ workspace: Workspace,
     window: Window?,
     _ cm: CancellationMode,
-    windowType: AxUiElementWindowType? = nil,
-) async throws -> BindingData {
-    let resolvedWindowType: AxUiElementWindowType = if let windowType {
+    windowType: ResOrTimeout<AxUiElementWindowType>? = nil,
+) async throws -> ResOrTimeout<BindingData> {
+    let resolvedWindowType: ResOrTimeout<AxUiElementWindowType> = if let windowType {
         windowType // Already read by MacWindow.prefetchAxSnapshots
     } else {
         try await macApp.getAxUiElementWindowType(windowId, macApp.getWindowLevel(windowId, cm), cm)
     }
-    return switch resolvedWindowType {
-        case .popup: BindingData(parent: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
-        case .dialog: BindingData(parent: workspace.floatingWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
-        case .window: unbindAndGetBindingDataForNewTilingWindow(workspace, window: window)
+    return resolvedWindowType.map { windowType in
+        switch windowType {
+            case .popup: BindingData(parent: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+            case .dialog: BindingData(parent: workspace.floatingWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+            case .window: unbindAndGetBindingDataForNewTilingWindow(workspace, window: window)
+        }
     }
 }
 

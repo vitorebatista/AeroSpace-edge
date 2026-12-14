@@ -32,8 +32,10 @@ func scheduleCancellableCompleteRefreshSession(
 ) {
     if screenSleepWakeInProgress { return }
     activeRefreshTask?.cancel()
+    let prev = activeRefreshTask
     activeRefreshTask = Task.startUnstructured { @MainActor in
-        try checkCancellation()
+        _ = await prev?.result
+        try checkCancellation(.cancellable)
         await runHeavyCompleteRefreshSession(
             event,
             assumeCancellable: true,
@@ -94,7 +96,6 @@ func runLightSession<T>(
     let state = signposter.beginInterval(#function, "event: \(event) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
     activeRefreshTask?.cancel() // Give priority to runSession
-    activeRefreshTask = nil
     invalidateWindowLevelCache()
     return try await $refreshSessionEvent.withValue(event) {
         let nativeFocused = try await getNativeFocusedWindow(.cancellable)
@@ -155,20 +156,21 @@ func refreshModel_nonCancellable() async {
 @MainActor
 private func refresh() async throws {
     // Garbage collect terminated apps and windows before working with all windows
-    let (mapping, incomplete) = try await MacApp
+    let mapping: [MacApp: ResOrTimeout<[OpaqueWindowId: WindowLifeStatus]>] = try await MacApp
         .refreshAllAndGetAliveWindowIds(frontmostAppBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-    if incomplete {
+    let aliveWindowIds = mapping.values.compactMap(\.valueOrNilIfTimeout).flatMap(\.keys).toSet()
+    let timedOutApps = mapping.filter { $0.value == .timeout }.keys.toSet()
+    if !timedOutApps.isEmpty {
         // Some app didn't respond to the window enumeration request in time (e.g. the system is
-        // under load during boot). Without a retry, windows of that app stay undetected until the
-        // next AX event, which on an idle system may never come. #1615 (fork #87)
+        // under load during boot). Its known windows are kept, but without a retry its new windows stay
+        // undetected until the next AX event, which on an idle system may never come. #1615 (fork #87)
         scheduleEnumerationRetry()
     } else {
         consecutiveEnumerationRetries = 0
     }
-    let aliveWindowIds = mapping.values.flatMap(\.keys).toSet()
 
     for window in MacWindow.allWindows {
-        if !aliveWindowIds.contains(window.windowId) {
+        if !aliveWindowIds.contains(window.windowId) && !timedOutApps.contains(window.macApp) {
             window.lifeStatus = .dead
             window.garbageCollect(skipClosedWindowsCache: false)
         }
@@ -181,8 +183,8 @@ private func refresh() async throws {
     // serialization used to cost the most. (fork 62e757a1)
     let snapshots = try await MacWindow.prefetchAxSnapshots(mapping)
     for (app, windows) in mapping {
-        for (windowId, lifeStatus) in windows {
-            try await MacWindow.getOrRegister(windowId: windowId, macApp: app, snapshot: snapshots[windowId]).lifeStatus = lifeStatus
+        for (windowId, lifeStatus) in windows.valueOrNilIfTimeout ?? [:] {
+            try await MacWindow.getOrRegister(windowId: windowId, macApp: app, snapshot: snapshots[windowId])?.lifeStatus = lifeStatus
         }
     }
 
@@ -220,19 +222,19 @@ func optimalHideCorner(monitorRect: Rect, allMonitorRects: [Rect]) -> OptimalHid
     let brc = monitorRect.bottomRightCorner
     let blc = monitorRect.bottomLeftCorner
 
-    let brc1 = brc + CGPoint(x: 2, y: -yOff)
-    let brc2 = brc + CGPoint(x: -xOff, y: 2)
-    let brc3 = brc + CGPoint(x: 2, y: 2)
+    let brc1 = brc + Point(x: 2, y: -yOff)
+    let brc2 = brc + Point(x: -xOff, y: 2)
+    let brc3 = brc + Point(x: 2, y: 2)
 
-    let blc1 = blc + CGPoint(x: -2, y: -yOff)
-    let blc2 = blc + CGPoint(x: xOff, y: 2)
-    let blc3 = blc + CGPoint(x: -2, y: 2)
+    let blc1 = blc + Point(x: -2, y: -yOff)
+    let blc2 = blc + Point(x: xOff, y: 2)
+    let blc3 = blc + Point(x: -2, y: 2)
 
-    func contains(_ rect: Rect, _ point: CGPoint) -> Int { rect.contains(point) ? 1 : 0 }
+    func contains(_ rect: Rect, _ point: Point) -> Int { rect.contains(point) ? 1 : 0 }
     let important = 10
 
     // How many OTHER displays the parked body would reach.
-    func spillCount(_ corner: CGPoint, extendsRight: Bool) -> Int {
+    func spillCount(_ corner: Point, extendsRight: Bool) -> Int {
         allMonitorRects.count(where: { other in
             guard other.topLeftCorner != monitorRect.topLeftCorner else { return false }
             let xReached = extendsRight
@@ -263,7 +265,7 @@ private func layoutWorkspaces() async throws {
         return
     }
     let monitors = globalUnsortedMonitorInfos
-    var monitorToOptimalHideCorner: [CGPoint: OptimalHideCorner] = [:]
+    var monitorToOptimalHideCorner: [Point: OptimalHideCorner] = [:]
     let allRects = monitors.map(\.rect)
     for monitor in monitors {
         monitorToOptimalHideCorner[monitor.rect.topLeftCorner] =
@@ -285,7 +287,12 @@ private func layoutWorkspaces() async throws {
     }
     // hide non-sticky windows from non-visible workspaces
     for workspace in Workspace.all where !workspace.isVisible {
-        let corner = monitorToOptimalHideCorner[workspace.workspaceMonitorInfo.rect.topLeftCorner] ?? .bottomRightCorner
+
+        // hotfix: A concurrent refresh session may garbage collect the workspace while this loop is suspended
+        // todo: drop this hotfix after we linearize all sessions
+        guard let monitorInfo = workspace.nodeMonitorInfo else { continue }
+
+        let corner = monitorToOptimalHideCorner[monitorInfo.rect.topLeftCorner] ?? .bottomRightCorner
         for window in workspace.allLeafWindowsRecursive {
             let macWindow = window as! MacWindow
             if macWindow.isSticky { continue }

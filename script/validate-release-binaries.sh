@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")/.."
 source ./script/setup.sh
+source ./versions.sh
 
 # Metadata.appintents is emitted by Xcode's App Intents metadata processor from the intents in
 # Sources/AeroSpaceApp. It is what makes the commands visible to Shortcuts, Spotlight and Focus
@@ -76,6 +77,13 @@ check-dylibs() {
     done
 }
 
+check-deployment-target() {
+    for arch in x86_64 arm64; do
+        check-equals "$1 ($arch) deployment target" "$MACOS_MIN_DEPLOYMENT_TARGET.0" \
+            "$(xcrun vtool -arch "$arch" -show-build "$1" | awk '$1 == "minos" { print $2 }')"
+    done
+}
+
 check-no-rpath-dylibs .release/aerospace-edge
 
 expected_app_rpaths=$(cat <<EOF
@@ -104,9 +112,9 @@ expected_app_dylibs=$(cat <<EOF
 	/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio
 	/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation
 	/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics
+	/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit
 	/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement
 	/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI
-	/usr/lib/libc++.1.dylib
 	@rpath/libswiftCompatibilitySpan.dylib
 EOF
 )
@@ -124,6 +132,9 @@ check-dylibs .release/aerospace-edge "$expected_cli_dylibs"
 
 check-universal-binary .release/AeroSpace-edge.app/Contents/MacOS/AeroSpace-edge
 check-universal-binary .release/aerospace-edge
+
+check-deployment-target .release/AeroSpace-edge.app/Contents/MacOS/AeroSpace-edge
+check-deployment-target .release/aerospace-edge
 
 codesign -v .release/AeroSpace-edge.app
 codesign -v .release/aerospace-edge

@@ -16,7 +16,7 @@ aerospace-edge workspace-back-and-forth [-h|--help]
 
 ## Description
 
-Unlike `focus-back-and-forth`, `workspace-back-and-forth` always succeeds. Because unlike windows, workspaces can not be "closed". Workspaces are name-addressable objects. They are created and destroyed on the fly.
+Unlike `focus-back-and-forth`, `workspace-back-and-forth` almost always succeeds. Because unlike windows, workspaces can not be "closed". Workspaces are name-addressable objects. They are created and destroyed on the fly.
 
 Also see: [focus-back-and-forth](focus-back-and-forth.md)
 
