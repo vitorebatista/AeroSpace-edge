@@ -5,13 +5,13 @@ import Testing
 @MainActor
 @Suite(.serializedGlobally)
 struct NativeFocusTest {
-    @Test func testPreCancelledJobRunsNoActions() {
+    @Test func testPreCancelledPublicFocusRunsNoActions() {
         let job = RunLoopJob(.cancellable)
         job.cancel()
         var actions: [String] = []
 
         assertCancellation {
-            try performNativeFocus(
+            try performPublicNativeFocus(
                 job: job,
                 setMain: { actions.append("setMain") },
                 raise: { actions.append("raise") },
@@ -22,12 +22,12 @@ struct NativeFocusTest {
         assertEquals(actions, [])
     }
 
-    @Test func testCancellationDuringSetMainSkipsRaiseAndActivate() {
+    @Test func testPublicFocusCancellationDuringSetMainSkipsRaiseAndActivate() {
         let job = RunLoopJob(.cancellable)
         var actions: [String] = []
 
         assertCancellation {
-            try performNativeFocus(
+            try performPublicNativeFocus(
                 job: job,
                 setMain: {
                     actions.append("setMain")
@@ -41,12 +41,12 @@ struct NativeFocusTest {
         assertEquals(actions, ["setMain"])
     }
 
-    @Test func testCancellationDuringRaiseSkipsActivate() {
+    @Test func testPublicFocusCancellationDuringRaiseSkipsActivate() {
         let job = RunLoopJob(.cancellable)
         var actions: [String] = []
 
         assertCancellation {
-            try performNativeFocus(
+            try performPublicNativeFocus(
                 job: job,
                 setMain: { actions.append("setMain") },
                 raise: {
@@ -60,11 +60,11 @@ struct NativeFocusTest {
         assertEquals(actions, ["setMain", "raise"])
     }
 
-    @Test func testUncancelledJobRunsActionsOnceInOrder() throws {
+    @Test func testUncancelledPublicFocusRunsActionsInOrder() throws {
         let job = RunLoopJob(.cancellable)
         var actions: [String] = []
 
-        try performNativeFocus(
+        try performPublicNativeFocus(
             job: job,
             setMain: { actions.append("setMain") },
             raise: { actions.append("raise") },
@@ -74,13 +74,13 @@ struct NativeFocusTest {
         assertEquals(actions, ["setMain", "raise", "activate"])
     }
 
-    @Test func testSupersededJobStopsAndNewJobCompletes() throws {
+    @Test func testSupersededPublicFocusStopsAndReplacementCompletes() throws {
         let firstJob = RunLoopJob(.cancellable)
         let secondJob = RunLoopJob(.cancellable)
         var actions: [String] = []
 
         assertCancellation {
-            try performNativeFocus(
+            try performPublicNativeFocus(
                 job: firstJob,
                 setMain: {
                     actions.append("first.setMain")
@@ -91,7 +91,7 @@ struct NativeFocusTest {
             )
         }
 
-        try performNativeFocus(
+        try performPublicNativeFocus(
             job: secondJob,
             setMain: { actions.append("second.setMain") },
             raise: { actions.append("second.raise") },
@@ -101,9 +101,25 @@ struct NativeFocusTest {
         assertEquals(actions, ["first.setMain", "second.setMain", "second.raise", "second.activate"])
     }
 
+    @Test func testNonCancellablePublicFocusRunsActionsAfterCancel() throws {
+        let job = RunLoopJob(.nonCancellable)
+        job.cancel()
+        var actions: [String] = []
+
+        try performPublicNativeFocus(
+            job: job,
+            setMain: { actions.append("setMain") },
+            raise: { actions.append("raise") },
+            activate: { actions.append("activate") },
+        )
+
+        assertFalse(job.isCancelled)
+        assertEquals(actions, ["setMain", "raise", "activate"])
+    }
+
     private func assertCancellation(
         sourceLocation: SourceLocation = #_sourceLocation,
-        _ body: () throws -> Void,
+        _ body: () throws -> (),
     ) {
         do {
             try body()

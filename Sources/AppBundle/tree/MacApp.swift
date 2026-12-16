@@ -201,7 +201,7 @@ final class MacApp: AbstractApp {
         } else {
             MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [nsApp] window, job in
                 // Raise firstly to make sure that by the time we activate the app, the window would be already on top
-                try performNativeFocus(
+                try performPublicNativeFocus(
                     job: job,
                     setMain: { window.set(Ax.isMainAttr, true) },
                     raise: { AXUIElementPerformAction(window, kAXRaiseAction as CFString) },
@@ -583,7 +583,7 @@ final class MacApp: AbstractApp {
 
 /// Each AX call can block while another focus request cancels this job, so cancellation is re-checked between the
 /// calls (fork #85)
-func performNativeFocus(
+func performPublicNativeFocus(
     job: RunLoopJob,
     setMain: () -> Void,
     raise: () -> Void,
