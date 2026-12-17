@@ -42,7 +42,9 @@ Maintainer runbook for the `vitorebatista/AeroSpace-edge` fork. All credit for A
   skipped: `c548c7f8` (`Monitor` → `MonitorInfo` rename, part of the "track upstream main" milestone)
   and `ae2aa7aa` (upstream-only PR-labelling CI) — and 17 new open PRs, of which it ported #2244,
   #2232, #2211, #2228 and #2225 as fork PRs #55–#59.
-- **Released:** `v1.19` (cut 2026-12-17): the upstream resync to `dadbd5e3` (fork PR #107). Native tabs
+- **Released:** `v1.20` (cut 2026-12-17): 13 open-upstream-PR backports (fork PRs #109–#122, not #113).
+  Lean build (app + CLI), built from `73c4ace5`. Local `./script/test.sh` gate (CI has no runners).
+  Previous: `v1.19` (cut 2026-12-17): the upstream resync to `dadbd5e3` (fork PR #107). Native tabs
   are now opt-in (`experimental-native-tabs`, default false, as upstream). Lean build (app + CLI), built from
   `ab168491`. Local `./script/test.sh` was the gate: CI got no macOS runners (see "CI").
   Previous: `v1.18.3` (cut 2026-12-11): fork PR #105, no crash after waking from sleep or
