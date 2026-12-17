@@ -102,7 +102,7 @@ struct BalanceSizesCommandTest {
         let closedWindow = TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
         assertEquals(window1.focusWindow(), true)
 
-        cacheClosedWindowIfNeeded()
+        cacheClosedWindowIfNeeded(closedWindow.windowId, skipSnapshot: false)
         closedWindow.unbindFromParent()
 
         let result = await parseCommand("balance-sizes").cmdOrDie
