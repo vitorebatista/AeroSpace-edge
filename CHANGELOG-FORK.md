@@ -26,9 +26,9 @@ The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
-## Unreleased
+## v1.20 (2026-12-17)
 
-Backports of open upstream PRs (fork PRs #109–#122):
+Backports of 13 open upstream PRs (fork PRs #109–#122; #113 not included):
 
 - New `focus mru-next` / `focus mru-prev`: ctrl-tab-style window cycling ([#2433](https://github.com/nikitabobko/AeroSpace/pull/2433), #122).
 - Popups: Typeless status window, Finder progress window and alerts, Dew Picture in Picture ([#2402](https://github.com/nikitabobko/AeroSpace/pull/2402), [#2418](https://github.com/nikitabobko/AeroSpace/pull/2418), [#2438](https://github.com/nikitabobko/AeroSpace/pull/2438); #114, #118, #119). Helium windows tile instead of being dialogs ([#2388](https://github.com/nikitabobko/AeroSpace/pull/2388), #109).
