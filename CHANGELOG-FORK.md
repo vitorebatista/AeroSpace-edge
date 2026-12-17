@@ -26,9 +26,9 @@ The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
-## Unreleased — upstream resync to `dadbd5e3` (2026-12-11)
+## v1.19 (2026-12-17): upstream resync to `dadbd5e3`
 
-Merges upstream `main` `0921fb81..dadbd5e3` (74 commits). User-visible upstream changes:
+Fork PR #107. Merges upstream `main` `0921fb81..dadbd5e3` (74 commits). User-visible upstream changes:
 
 - Fix crash: workspace without a monitor in `layoutWorkspaces` (`381b3e2b`).
 - Focus no longer jumps to the first window after a floating dialog closes (`009d1b8c`). Replaces the fork's
@@ -39,7 +39,8 @@ Merges upstream `main` `0921fb81..dadbd5e3` (74 commits). User-visible upstream 
   fork #87's `AxWindowsRead`/`windowLiveness` plumbing; the fork's backoff retry for apps that time out stays.
 - `join-with` moves the window into the target when the target is a container (`9bb23237`).
 - Finder Quick Look is a popup (`056676ab`); Rex windows with disabled titlebar buttons (`0ee77085`).
-- Native tabs are behind `experimental-native-tabs` (`791100d0`).
+- **Native tabs are now opt-in**, behind `experimental-native-tabs` (default `false`, restart to change;
+  `791100d0`). They were always on in 1.18.x. Documented in the guide (fork PR #108).
 - `workspace-back-and-forth` exit code (`0dd8d95d`); faster AX reads (`98b9b411`).
 
 Fork adaptations:

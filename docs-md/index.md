@@ -111,7 +111,7 @@ Grab a release if any of these have bitten you.
 | | |
 |---|---|
 | **Crashes** | `is already unbound` when two `focus` commands race · `EXC_BAD_ACCESS` during display reconfiguration · `ThreadGuardedValue` crash · `die`/`dieT` deadlock |
-| **Windows in the wrong place** | native tabs (Finder, Ghostty, Fork) leaving phantom tiles · windows flashing tiled before a floating rule applies · floating windows misplaced after screen wake · Emacs / Outlook / Codex / iTerm2 Settings popups mis-detected |
+| **Windows in the wrong place** | native tabs (Finder, Ghostty, Fork) leaving phantom tiles, with [`experimental-native-tabs`](guide.md#experimental-native-tabs) · windows flashing tiled before a floating rule applies · floating windows misplaced after screen wake · Emacs / Outlook / Codex / iTerm2 Settings popups mis-detected |
 | **Layout math** | [`balance-sizes`](commands/balance-sizes.md) throwing away container weights, so a later [`resize`](commands/resize.md) made windows jump |
 | **CLI** | [`layout sticky`](commands/layout.md) · [`list-windows --sort`](commands/list-windows.md) · [per-workspace `enable-normalization`](commands/enable-normalization.md) · [`summon-workspace --when-visible`](commands/summon-workspace.md) · [`debug-windows --app-bundle-id`](commands/debug-windows.md) · resizable floating windows |
 | **Integrations** | the socket protocol handshake modern clients expect (AeroKit, aerospace-swipe, the upstream cask CLI) |

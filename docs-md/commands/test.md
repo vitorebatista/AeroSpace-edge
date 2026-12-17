@@ -55,7 +55,7 @@ Test if the application name contains "chrome" (case insensitive): `aerospace-ed
 
 %{window-id-native}
 
-: Number. macOS native window ID (`CGWindowID`). Useful for integration with other tools that operate on native window IDs. macOS native tabs are separate windows under the hood. AeroSpace-edge treats the whole tab group as a single window with a stable `%{window-id}`, but `%{window-id-native}` changes whenever another tab is brought to the front. Different apps implement tabs differently. Apps that use native tabs: Finder.app, Terminal.app. Apps that don't use native tabs: Safari. Third-party apps usually don't use native tabs
+: Number. macOS native window ID (`CGWindowID`). Useful for integration with other tools that operate on native window IDs. macOS native tabs are separate windows under the hood. With [`experimental-native-tabs`](../guide.md#experimental-native-tabs) on, AeroSpace-edge treats the whole tab group as a single window with a stable `%{window-id}`, and `%{window-id-native}` changes whenever another tab is brought to the front. With it off (the default), `%{window-id-native}` equals `%{window-id}`. Different apps implement tabs differently. Apps that use native tabs: Finder.app, Terminal.app. Apps that don't use native tabs: Safari. Third-party apps usually don't use native tabs
 
 %{window-title}
 

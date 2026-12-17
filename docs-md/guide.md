@@ -516,6 +516,22 @@ Common use cases:
     ]
     ```
 
+### experimental-native-tabs
+
+macOS native tabs (Finder, Terminal, Ghostty and others) are separate windows under the hood. With
+this option on, AeroSpace-edge treats a whole tab group as one window: it keeps one tree slot and one
+stable `%{window-id}` while you switch tabs.
+
+``` toml
+experimental-native-tabs = true # default: false
+```
+
+It is off by default because the support still has known bugs
+([#2428](https://github.com/nikitabobko/AeroSpace/issues/2428),
+[#2429](https://github.com/nikitabobko/AeroSpace/issues/2429),
+[#2430](https://github.com/nikitabobko/AeroSpace/issues/2430)). Restart AeroSpace-edge after changing
+it: `reload-config` warns and keeps the old value.
+
 ### exec-* Environment Variables { #exec-env-vars }
 
 You can configure environment variables of `exec-*` commands and callbacks (such as [exec-and-forget](commands/exec-and-forget.md), ['exec-on-workspace-change' callback](#exec-on-workspace-change-callback))
