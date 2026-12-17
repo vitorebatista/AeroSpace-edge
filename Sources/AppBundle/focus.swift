@@ -124,7 +124,7 @@ extension Workspace {
     @MainActor func focusWorkspace() -> Bool { setFocus(to: toLiveFocus()) }
 
     func toLiveFocus() -> LiveFocus {
-        if let wd = mostRecentNonEmptyWindowRecursive ?? anyLeafWindowRecursive {
+        if let wd = mostRecentWindowRecursive {
             LiveFocus(windowOrNil: wd, workspace: self)
         } else {
             LiveFocus(windowOrNil: nil, workspace: self) // emptyWorkspace

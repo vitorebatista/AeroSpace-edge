@@ -38,10 +38,10 @@ struct KeyValueRowsEditor: View {
             ForEach($rows) { $row in
                 HStack {
                     TextField(keyPlaceholder, text: $row.key)
-                        .onChange(of: row.key) { _ in onEdit() }
+                        .onChangeCompat(of: row.key) { _ in onEdit() }
                     Text("=").foregroundStyle(.secondary)
                     TextField(valuePlaceholder, text: $row.value)
-                        .onChange(of: row.value) { _ in onEdit() }
+                        .onChangeCompat(of: row.value) { _ in onEdit() }
                     Button(role: .destructive) {
                         rows.removeAll { $0.id == row.id }
                         onEdit()
@@ -96,7 +96,7 @@ struct SyncedKeyValueRows<Value: Equatable>: View {
             ),
             onEdit: onEdit,
         )
-        .onChange(of: read()) { newValue in
+        .onChangeCompat(of: read()) { newValue in
             if let rows, newValue == valueFor(rows) { return } // our own write, echoed back
             rows = rowsFor(newValue)
         }
@@ -274,7 +274,7 @@ private struct GapRow: View {
                 .padding(.leading, 118)
             }
         }
-        .onChange(of: loadGeneration) { _ in
+        .onChangeCompat(of: loadGeneration) { _ in
             // The document was reloaded (Revert, or the reload after a successful Save) —
             // whatever this field's memory referred to may no longer exist, even if the
             // reloaded value happens to read the same. Drop it rather than risk
@@ -385,7 +385,7 @@ private struct PersistentWorkspacesEditor: View {
             Button("Add") { commit(currentRows + [Row(name: "")]) }
                 .buttonStyle(.borderless)
         }
-        .onChange(of: draft.persistentWorkspaces) { newValue in
+        .onChangeCompat(of: draft.persistentWorkspaces) { newValue in
             if let rows, newValue == Self.valueFor(rows) { return } // our own write, echoed back
             rows = Self.rowsFor(newValue)
         }

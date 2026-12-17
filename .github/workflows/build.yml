@@ -13,6 +13,8 @@ on:
 
 env:
   AEROSPACE_VERBOSE_BUILD: 1
+  # Consistent compilation everywhere -> faster compilation
+  SWIFTPM_WARNINGS_AS_ERRORS: 1
 
 jobs:
 
@@ -21,8 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         # https://docs.github.com/en/actions/reference/runners/github-hosted-runners#standard-github-hosted-runners-for-public-repositories
-        # https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md
-        # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md
+        # https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md (Max installed Xcode is 26.3)
+        # https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md (Max installed Xcode is 26.6)
         # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
         #
         # Xcode versions:
@@ -32,12 +34,15 @@ jobs:
         # macos-14 was dropped: GitHub began deprecating that image on 2026-07-06, fails jobs during
         # brownouts through October, and retires it on 2026-11-02.
         # https://github.com/actions/runner-images/issues/13518
-        os: [macos-15, macos-26, xcode-27]
+        #
+        # One image only: GitHub's macOS arm64 runners are capacity constrained, and in December 2026 most jobs of a
+        # 6-job matrix were cancelled before a runner picked them up. macos-latest follows GitHub's newest stable image
+        os: [macos-latest]
     name: build-debug
     runs-on: ${{ matrix.os }}
     steps:
       - run: env # Debug
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7.0.1
       - run: ./.github/gh-actions-runner-xcode-select.sh
       - run: brew install bash
       - run: HOMEBREW_DISABLE_LOAD_FORMULA=1 brew update # Needed for swiftly :(
@@ -47,19 +52,16 @@ jobs:
       - run: ./script/build-debug.sh
       - run: ./script/test.sh
 
-  # We build release artifacts only on the latest macOS versions because:
-  # 1. It cuts the build time twice on GH Actions
-  # 2. The latest Xcode version is not available on old macOS, and old Xcode versions bundle too old Swift version
   build-release:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26, xcode-27]
+        os: [macos-latest] # See build-debug
     name: build-release
     runs-on: ${{ matrix.os }}
     steps:
       - run: env # Debug
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7.0.1
       - run: ./.github/gh-actions-runner-xcode-select.sh
       - run: brew install bash fish xcbeautify pandoc # pandoc: build-docs.sh builds the man pages
       - run: HOMEBREW_DISABLE_LOAD_FORMULA=1 brew update # Needed for swiftly :(

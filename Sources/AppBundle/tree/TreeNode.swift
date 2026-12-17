@@ -82,7 +82,8 @@ open class TreeNode: Equatable, AeroAny {
             switch relation {
                 case .tiling(let newParent):
                     let newParentInhabitedChildren = newParent.inhabitedChildren
-                    self.adaptiveWeight = CGFloat(newParentInhabitedChildren.sumOfDouble { $0.getWeight(newParent.orientation) }).div(newParentInhabitedChildren.count) ?? 1
+                    let siblings = newParentInhabitedChildren.isEmpty ? newParent.children : newParentInhabitedChildren
+                    self.adaptiveWeight = CGFloat(siblings.sumOfDouble { $0.getWeight(newParent.orientation) }).div(siblings.count) ?? 1
                 case .floatingWindow, .macosNativeFullscreenWindow,
                      .rootTilingContainer, .macosNativeMinimizedWindow,
                      .shimContainerRelation, .macosPopupWindow, .macosNativeHiddenAppWindow:
@@ -140,18 +141,18 @@ open class TreeNode: Equatable, AeroAny {
         lhs === rhs
     }
 
-    private var userData: [String: Any] = [:]
-    func getUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData[key.key] as! T? }
-    func putUserData<T>(key: TreeNodeUserDataKey<T>, data: T) {
+    private var userData: [UniqueToken: Any] = [:]
+    func getUserData<T>(key: TreeNodeLocal<T>) -> T? { userData[key.key] as! T? }
+    func putUserData<T>(key: TreeNodeLocal<T>, data: T) {
         userData[key.key] = data
     }
     @discardableResult
-    func cleanUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData.removeValue(forKey: key.key) as! T? }
+    func cleanUserData<T>(key: TreeNodeLocal<T>) -> T? { userData.removeValue(forKey: key.key) as! T? }
 }
 
 // periphery:ignore - Generic T is used
-struct TreeNodeUserDataKey<T> {
-    let key: String
+struct TreeNodeLocal<T>: Sendable {
+    fileprivate var key = UniqueToken()
 }
 
 let WEIGHT_DOESNT_MATTER = CGFloat(-2)

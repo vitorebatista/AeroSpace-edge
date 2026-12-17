@@ -120,12 +120,16 @@ struct AeroSpaceAppShortcuts: AppShortcutsProvider {
                 "Focus \(.applicationName) workspace",
                 "Switch \(.applicationName) workspace",
             ],
+            shortTitle: "Focus Workspace",
+            systemImageName: "rectangle.3.group",
         )
         AppShortcut(
             intent: RunAeroSpaceCommandIntent(),
             phrases: [
                 "Run \(.applicationName) command",
             ],
+            shortTitle: "Run Command",
+            systemImageName: "terminal",
         )
     }
 }

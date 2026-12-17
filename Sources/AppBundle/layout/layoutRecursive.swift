@@ -15,7 +15,7 @@ extension Workspace {
 
 extension TreeNode {
     @MainActor
-    fileprivate func layoutRecursive(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+    fileprivate func layoutRecursive(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let physicalRect = Rect(topLeftX: point.x, topLeftY: point.y, width: width, height: height)
         switch nodeCases {
             case .monitor(let it):
@@ -30,7 +30,8 @@ extension TreeNode {
             case .floatingWindowsContainer(let container):
                 let windows = container.children.filterIsInstance(of: Window.self).filter { !$0.isAwaitingOnWindowDetected }
                 // todo make it parallel among different workspaces. Get rid of 'try await'
-                let rects = try await windows.mapConcurrently { try await $0.getAxRect(.cancellable) } // Probably not idempotent
+                let cm = CancellationMode.cancellable
+                let rects = try await windows.mapConcurrentlyOnMain(cm) { try await $0.getAxRect(cm) } // Probably not idempotent
                 for (window, windowRect) in zip(windows, rects) {
                     // The reads above are suspension points. Skip windows that changed meanwhile
                     if window.isAwaitingOnWindowDetected || window.parent !== container { continue }
@@ -106,7 +107,7 @@ extension Window {
             newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
             newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
 
-            setAxFrame(CGPoint(x: newX, y: newY), nil)
+            setAxFrame(Point(x: newX, y: newY), nil)
         }
         if isFullscreen {
             layoutFullscreen(context)
@@ -125,7 +126,7 @@ extension Window {
 
 extension TilingContainer {
     @MainActor
-    fileprivate func layoutTiles(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+    fileprivate func layoutTiles(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         var point = point
         var virtualPoint = virtual.topLeftCorner
 
@@ -164,7 +165,7 @@ extension TilingContainer {
     }
 
     @MainActor
-    fileprivate func layoutAccordion(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+    fileprivate func layoutAccordion(_ point: Point, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         let inhabitedChildren = inhabitedChildren
 
         guard let mruIndex: Int = mostRecentInhabitedChild?.ownIndex(in: .inhabitedOnly) else { return }
@@ -172,16 +173,16 @@ extension TilingContainer {
             let padding = CGFloat(config.accordionPadding)
             let (lPadding, rPadding): (CGFloat, CGFloat) = switch index {
                 case 0 where inhabitedChildren.count == 1: (0, 0)
-                case 0:                                (0, padding)
-                case inhabitedChildren.indices.last:   (padding, 0)
-                case mruIndex - 1:                     (0, 2 * padding)
-                case mruIndex + 1:                     (2 * padding, 0)
-                default:                               (padding, padding)
+                case 0:                                    (0, padding)
+                case inhabitedChildren.indices.last:       (padding, 0)
+                case mruIndex - 1:                         (0, 2 * padding)
+                case mruIndex + 1:                         (2 * padding, 0)
+                default:                                   (padding, padding)
             }
             switch orientation {
                 case .h:
                     try await child.layoutRecursive(
-                        point + CGPoint(x: lPadding, y: 0),
+                        point + Point(x: lPadding, y: 0),
                         width: width - rPadding - lPadding,
                         height: height,
                         virtual: virtual,
@@ -189,7 +190,7 @@ extension TilingContainer {
                     )
                 case .v:
                     try await child.layoutRecursive(
-                        point + CGPoint(x: 0, y: lPadding),
+                        point + Point(x: 0, y: lPadding),
                         width: width,
                         height: height - lPadding - rPadding,
                         virtual: virtual,

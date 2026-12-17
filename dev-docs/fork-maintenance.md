@@ -26,13 +26,16 @@ Maintainer runbook for the `vitorebatista/AeroSpace-edge` fork. All credit for A
 
 ## Sync state (update this section every sync)
 
-- **Upstream base (last merged upstream `main`):** `0921fb81`, merged by the full resync
-  (branch `resync/upstream-main`, 2026-11-09). Everything on upstream `main` up to and including
+- **Upstream base (last merged upstream `main`):** `dadbd5e3`, merged by `resync/2026-12-11`. Previous base
+  `0921fb81`, merged by the full resync (branch `resync/upstream-main`, 2026-11-09). Everything on upstream `main` up to and including
   `0921fb81` is in the fork. The original branch point was `63e0976b`. The **"track upstream main"
   milestone is done**: the entries under "Deliberately NOT ported" that were deferred to it are now
   merged (marked below). The next sync is `git merge upstream/main` (see "Updating the fork").
-- **Last upstream review point:** upstream `main` @ `0921fb81`, 115 open upstream PRs (open PRs
-  reviewed up to #2385), reviewed 2026-11-09. New work after this point is what a future sync should
+- **Last upstream review point:** upstream `main` @ `dadbd5e3`, 121 open upstream PRs (open PRs
+  reviewed up to #2443), reviewed 2026-12-11. Queued for porting: #2388 #2389 #2393 #2395 #2399 #2402
+  #2405 #2410 #2411 #2418 #2438 #2439 #2443, plus #2433 and native-tab #2396/#2417 (re-check against the
+  `experimental-native-tabs` flag). #2392 landed upstream as `d3baa2f8`. (Previous point: `0921fb81`,
+  115 open PRs reviewed up to #2385, 2026-11-09.) New work after this point is what a future sync should
   look at. The 2026-11-09 sync found about 150 new `main` commits (`c548c7f8..0921fb81`) and about 60
   new open PRs. It opened fork PRs #77–#94 (see the 2026-11-09 entries in the lists below). Fork PRs
   #83 and #87 conflict in `MacApp.swift`; resolve by keeping both sides (#83's real `pid` plus #87's
@@ -264,7 +267,7 @@ focus, #35), `3e381925` (env-var docs, #36), `cfd4eab2` (menu-bar focus steal, #
 ```bash
 git fetch upstream --quiet
 # New commits on upstream main since the last merged upstream commit (see "Sync state"):
-git log --oneline 0921fb81..upstream/main
+git log --oneline dadbd5e3..upstream/main
 # New OPEN upstream PRs (compare numbers against "Already backported" + "Not ported" lists above):
 gh pr list --repo nikitabobko/AeroSpace --state open --limit 100 \
   --json number,title,createdAt,isDraft --jq 'sort_by(.createdAt)[] | "\(.number)\t\(.createdAt[0:10])\t\(.title)"'
@@ -365,6 +368,10 @@ run it with `zsh script.sh`, because the interactive shell hook rewrites `rm`/`l
 `rm -rf` into GNU-flagged `rm` that fails on macOS); running inside a script file bypasses the rewrite.
 The script (see git history of `/tmp/lean-release2.sh` pattern) does, with
 `NUKE_PATH=1 PATH="$PWD/.deps/bin:/opt/homebrew/bin:/bin:/usr/bin"`:
+0. `source ./versions.sh; export SWIFTPM_MACOS_MIN_DEPLOYMENT_TARGET=$MACOS_MIN_DEPLOYMENT_TARGET` — since
+   the 2026-12 resync `Package.swift` otherwise targets the build machine's macOS, and the binaries refuse to
+   launch on anything older. Pass `MACOSX_DEPLOYMENT_TARGET="${MACOS_MIN_DEPLOYMENT_TARGET}.0"` to xcodebuild
+   in step 4 for the same reason. `validate-release-binaries.sh` checks both.
 1. `./script/generate.sh` (xcodegen; the tree must stay clean — no version stamping any more)
 2. `printf '%s\n%s\n%s\n' "1.N" "$(git rev-parse HEAD)" "$(git rev-parse --short HEAD)" > .build-info.txt`
    (the version and git hash live in a `__TEXT,__aero_build` Mach-O section, read by
@@ -453,9 +460,13 @@ the fork. `close-third-party-issues.yml` is upstream-only tooling — safe to di
 **The runner matrix has diverged from upstream — don't let a sync put `macos-14` back.** GitHub began
 deprecating that image on 2026-07-06, fails jobs on it during brownouts through October, and retires
 it on 2026-11-02 ([runner-images#13518](https://github.com/actions/runner-images/issues/13518)).
-Since the 2026-11 resync the matrix is upstream's `[macos-15, macos-26, xcode-27]`;
+Since the 2026-12 resync the matrix is a single `macos-latest` for both jobs (upstream keeps
+`[macos-15, macos-26, xcode-27]`; don't let a sync put that back). From 2026-12-14 the fork's macOS jobs were
+cancelled with "The job was not acquired by Runner of type hosted even after multiple attempts" while
+upstream's got runners within minutes; fewer jobs did not fix it, and the cause was not found. If CI stays
+red that way, run `./script/test.sh` locally, which is the same check.
 `.github/gh-actions-runner-xcode-select.sh` selects Xcode 26 on `macos-15`/`macos-26` and keeps the
-image's default Xcode on `xcode-27`.
+image's default Xcode otherwise.
 
 Dropping the runner did not drop macOS 14 support: the deployment target is still 13.0
 (`xcode/project.yml`, `Package.swift`), and the `#available(macOS 14, *)` guards in `nativeActivation.swift`

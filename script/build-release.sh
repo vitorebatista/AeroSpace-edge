@@ -35,6 +35,12 @@ if test "$codesign_identity" == "-" && test "$allow_adhoc" == 0; then
     exit 1
 fi
 
+# Package.swift and xcode/project.yml no longer pin a deployment target: without these, both
+# binaries are built for the build machine's macOS and refuse to launch on anything older.
+source ./versions.sh
+export SWIFTPM_MACOS_MIN_DEPLOYMENT_TARGET=$MACOS_MIN_DEPLOYMENT_TARGET
+export SWIFTPM_WARNINGS_AS_ERRORS=1
+
 #############
 ### BUILD ###
 #############
@@ -70,7 +76,8 @@ cd ./xcode
         -derivedDataPath .xcode-build \
         MARKETING_VERSION="$build_version" \
         AEROSPACE_CODE_SIGN_IDENTITY="$codesign_identity" \
-        AEROSPACE_BUILD_INFO_LDFLAGS="-sectcreate __TEXT __aero_build $build_info_file"
+        AEROSPACE_BUILD_INFO_LDFLAGS="-sectcreate __TEXT __aero_build $build_info_file" \
+        MACOSX_DEPLOYMENT_TARGET="${MACOS_MIN_DEPLOYMENT_TARGET}.0"
 cd -
 
 cp -r "xcode/.xcode-build/Build/Products/$xcode_configuration/AeroSpace-edge.app" .release

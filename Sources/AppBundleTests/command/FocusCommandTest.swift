@@ -354,7 +354,7 @@ struct FocusCommandTest {
         let workspace = Workspace.get(byName: name)
         assertEquals(workspace.focusWorkspace(), true)
         let monitorRect = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
-        // The tiling window covers the whole monitor, so that the second getCenter of the loop is reachable too
+        // The tiling window covers the whole monitor, so every floating window center lands on it
         let tiling = TestWindow.new(id: 1, parent: workspace.rootTilingContainer, rect: monitorRect)
         tiling.lastAppliedLayoutVirtualRect = monitorRect
         let floating1 = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 100, topLeftY: 100, width: 200, height: 200))
@@ -399,55 +399,10 @@ struct FocusCommandTest {
     }
 
     // https://github.com/nikitabobko/AeroSpace/issues/1311
-    // The same race, but 'a' is suspended in the second getCenter of the loop (the AX read of the tiling window it is
-    // about to be inserted next to). That's why both suspension points must re-validate the window
-    @Test func testConcurrentFocusOverFloatingWindows2() async throws {
-        let workspace = Workspace.get(byName: name)
-        assertEquals(workspace.focusWorkspace(), true)
-        let monitorRect = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
-        let tiling = TestWindow.new(id: 1, parent: workspace.rootTilingContainer, rect: monitorRect)
-        tiling.lastAppliedLayoutVirtualRect = monitorRect
-        let floating1 = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 100, topLeftY: 100, width: 200, height: 200))
-        let floating2 = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 900, topLeftY: 500, width: 200, height: 200))
-        assertEquals(tiling.focusWindow(), true)
-
-        let aSuspended = AwaitableOneTimeBroadcastLatch()
-        let aResume = AwaitableOneTimeBroadcastLatch()
-        tiling.onNextGetAxRectForTest = {
-            await aSuspended.signalToAll()
-            try await aResume.await(.nonCancellable)
-        }
-        let a = Task.startUnstructured { @MainActor in _ = await parseCommand("focus right").cmdOrDie.run(.defaultEnv, .emptyStdin) }
-        try await aSuspended.await(.nonCancellable)
-        assertTrue(floating1.isBound)
-
-        let bSuspended = AwaitableOneTimeBroadcastLatch()
-        let bResume = AwaitableOneTimeBroadcastLatch()
-        floating2.onNextGetAxRectForTest = {
-            await bSuspended.signalToAll()
-            try await bResume.await(.nonCancellable)
-        }
-        let b = Task.startUnstructured { @MainActor in _ = await parseCommand("focus right").cmdOrDie.run(.defaultEnv, .emptyStdin) }
-        try await bSuspended.await(.nonCancellable)
-        // makeFloatingWindowsSeenAsTiling doesn't mutate the tree until its last await, so 'b' hasn't touched floating1
-        assertTrue(floating1.parent === workspace.floatingWindowsContainer)
-
-        await aResume.signalToAll()
-        await a.value
-        await bResume.signalToAll()
-        await b.value
-
-        assertTrue(floating1.parent === workspace.floatingWindowsContainer)
-        assertTrue(floating2.parent === workspace.floatingWindowsContainer)
-        assertEquals(workspace.floatingWindows.map(\.windowId.rawId).sorted(), [2, 3])
-        assertEquals(workspace.rootTilingContainer.allLeafWindowsRecursive.map(\.windowId), [1])
-    }
-
-    // https://github.com/nikitabobko/AeroSpace/issues/1311
     // The workspace from the report, where all the windows are floating. No tiling window is found under the floating
-    // window center, so the loop takes the branch that never reaches the second getCenter, and the first check is the
-    // only thing that stands between 'a' and the already unbound window
-    @Test func testConcurrentFocusOverFloatingWindows3() async throws {
+    // window center, so the windows are bound to the root tiling container, and the re-validation after the last
+    // await is the only thing that stands between 'a' and the already unbound window
+    @Test func testConcurrentFocusOverFloatingWindows2() async throws {
         let workspace = Workspace.get(byName: name)
         assertEquals(workspace.focusWorkspace(), true)
         let floating1 = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 100, topLeftY: 100, width: 200, height: 200))

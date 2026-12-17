@@ -3,7 +3,7 @@
 This fork backports upstream pull requests that are already implemented in
 [nikitabobko/AeroSpace](https://github.com/nikitabobko/AeroSpace) but not yet merged into an
 upstream release. Since the 2026-11 full resync the fork also merges upstream `main` (currently up to
-`0921fb81`); before that, every backport sat on upstream `main` at commit `63e0976b`.
+`dadbd5e3`); before that, every backport sat on upstream `main` at commit `63e0976b`.
 
 Each entry links the original upstream PR (where all credit belongs) and the corresponding fork
 PR that backports it. This fork is not an official release and is not affiliated with or endorsed
@@ -17,7 +17,7 @@ AeroSpace-edge versions itself independently of upstream, as `1.MINOR[.PATCH]`:
 - **patch** — a fix, docs, or packaging change that adds no new behavior.
 - **major** — reserved for a breaking change to config syntax or the CLI.
 
-The last upstream `main` commit merged into the fork (`0921fb81`) is recorded here and in
+The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded here and in
 [`dev-docs/fork-maintenance.md`](./dev-docs/fork-maintenance.md) rather than in the version string.
 
 > **Renumbered 2026-08-27.** Releases 1 through 10 were originally published as
@@ -25,6 +25,31 @@ The last upstream `main` commit merged into the fork (`0921fb81`) is recorded he
 > The old tags are gone, so links to them no longer resolve. The build attached to each release
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
+
+## Unreleased — upstream resync to `dadbd5e3` (2026-12-11)
+
+Merges upstream `main` `0921fb81..dadbd5e3` (74 commits). User-visible upstream changes:
+
+- Fix crash: workspace without a monitor in `layoutWorkspaces` (`381b3e2b`).
+- Focus no longer jumps to the first window after a floating dialog closes (`009d1b8c`). Replaces the fork's
+  `mostRecentNonEmptyWindowRecursive` fix for the same bug.
+- A tiling window is no longer left out of the layout after a fast mouse drag (`a3beba47`).
+- MRU order is kept when the closed-windows cache is restored (`d3baa2f8`).
+- AX calls that time out no longer make windows look dead or misclassified (`613ce915`..`ee90359d`). Replaces
+  fork #87's `AxWindowsRead`/`windowLiveness` plumbing; the fork's backoff retry for apps that time out stays.
+- `join-with` moves the window into the target when the target is a container (`9bb23237`).
+- Finder Quick Look is a popup (`056676ab`); Rex windows with disabled titlebar buttons (`0ee77085`).
+- Native tabs are behind `experimental-native-tabs` (`791100d0`).
+- `workspace-back-and-forth` exit code (`0dd8d95d`); faster AX reads (`98b9b411`).
+
+Fork adaptations:
+
+- `Package.swift` now defaults the deployment target to the build machine's macOS. `script/build-release.sh`
+  exports `SWIFTPM_MACOS_MIN_DEPLOYMENT_TARGET`/`MACOSX_DEPLOYMENT_TARGET` from `versions.sh` (13), and
+  `validate-release-binaries.sh` checks it.
+- `Point` (upstream's `CGPoint` replacement) encodes as `[x, y]` like `CGPoint`, so persisted layouts still load.
+- Fork-only scripts stay in `script/`; upstream's parallel release split, `publish-site.sh`, `actions.lock`
+  and the asciidoc theme are not taken. Docs changes ported to `docs-md`.
 
 ## v1.18.3 (2026-12-11)
 
