@@ -155,6 +155,23 @@ extension AxUiElementMock {
             if identifier == "com.mitchellh.ghostty.quickTerminal" { return .succ(false) }
         }
 
+        // Finder file operation progress window ("Copy", "Emptying the Trash").
+        // Finder shows all running operations in the same window
+        if id == .finder {
+            guard case .succ(let identifier) = getIndividual(Ax.identifierAttr).asResOrTimeout else { return .timeout }
+            if identifier == "Progress" { return .succ(false) }
+        }
+
+        // Finder modal alerts ("Are you sure you want to permanently erase the items in the Trash?").
+        // Finder creates the alert window offscreen with the normal window level and raises it only
+        // when it shows the alert, so the window level check above may see the normal level
+        if id == .finder {
+            guard case .succ(let subrole) = getIndividual(Ax.subroleAttr).asResOrTimeout,
+                  case .succ(let isModal) = getIndividual(Ax.modalAttr).asResOrTimeout
+            else { return .timeout }
+            if subrole == kAXDialogSubrole && isModal == true { return .succ(false) }
+        }
+
         lazy var fullscreenButton = getIndividual(Ax.fullscreenButtonAttr)
 
         if id == .xcode {
