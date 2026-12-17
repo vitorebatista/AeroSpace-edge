@@ -8,6 +8,7 @@ final class TestWindow: Window, CustomStringConvertible {
     // returns right away. The hook is reset after the first invocation
     @MainActor var onNextGetAxRectForTest: (@MainActor () async throws -> ())?
     var isMacosFullscreenForTest = false
+    var isHiddenInCornerForTest = false
 
     @MainActor
     private init(_ id: OpaqueWindowId, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
@@ -60,6 +61,8 @@ final class TestWindow: Window, CustomStringConvertible {
     }
 
     override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { isMacosFullscreenForTest }
+
+    override var isHiddenInCorner: Bool { isHiddenInCornerForTest }
 }
 
 extension OpaqueWindowId: ExpressibleByIntegerLiteral {
