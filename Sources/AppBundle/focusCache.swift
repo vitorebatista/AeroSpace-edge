@@ -179,6 +179,21 @@ private func updateLastNativeFocusedWindow(_ window: Window?) {
     (window as? MacWindow)?.macAppUnsafe.lastFocusedNativeWindowOpaqueId = window?.windowId
 }
 
+func applyFocusCacheObservation(
+    decision: NativeFocusObservationDecision,
+    adopt: () -> (),
+    reassert: (OpaqueWindowId) -> (),
+) {
+    switch decision {
+        case .adoptNormally:
+            adopt()
+        case .suppressAndReassert(let targetWindowId):
+            reassert(targetWindowId)
+        case .suppressOnly:
+            break
+    }
+}
+
 /// The data should flow (from nativeFocused to focused) and
 ///                      (from nativeFocused to lastKnownNativeFocusedWindowId)
 /// Alternative names: takeFocusFromMacOs, syncFocusFromMacOs
@@ -196,6 +211,27 @@ private func updateLastNativeFocusedWindow(_ window: Window?) {
         macWindow.macAppUnsafe.lastFocusedNativeWindowOpaqueId = nativeFocused?.windowId
         return
     }
+    // Cross-monitor same-app activation rebounds (upstream PR #2467). The guard must see every
+    // observation, including repeats of the last known window, so it runs before the checks below.
+    // When it adopts, the fork's race protection below decides as before.
+    let reboundDecision = NativeFocusReboundGuard.shared.observeNativeFocus(
+        nativeFocusedWindowId: nativeFocused?.windowId,
+        nativeFocusedPid: nativeFocused?.app.pid,
+        lastKnownNativeFocusedWindowId: lastKnownNativeFocusedWindowId,
+        globalFocusedWindowId: globalFocus.windowOrNil?.windowId,
+        isTargetWindowAliveAndVisible: NativeFocusReboundGuard.isTargetWindowAliveAndVisible,
+        isMouseButtonDown: NativeFocusReboundGuard.isAnyMouseButtonDown,
+        isInitialFocusInFlight: MacApp.isInitialFocusJobInFlight,
+    )
+    var adopted = false
+    applyFocusCacheObservation(
+        decision: reboundDecision,
+        adopt: { adopted = true },
+        reassert: { targetWindowId in
+            Window.get(byId: targetWindowId)?.macAppUnsafe.reassertWindowFocus(targetWindowId)
+        },
+    )
+    guard adopted else { return }
     guard nativeFocused?.windowId != lastKnownNativeFocusedWindowId else {
         updateLastNativeFocusedWindow(nativeFocused)
         return
