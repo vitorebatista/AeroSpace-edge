@@ -458,9 +458,13 @@ the fork. `close-third-party-issues.yml` is upstream-only tooling — safe to di
 **The runner matrix has diverged from upstream — don't let a sync put `macos-14` back.** GitHub began
 deprecating that image on 2026-07-06, fails jobs on it during brownouts through October, and retires
 it on 2026-11-02 ([runner-images#13518](https://github.com/actions/runner-images/issues/13518)).
-Since the 2026-11 resync the matrix is upstream's `[macos-15, macos-26, xcode-27]`;
+Since the 2026-12 resync the matrix is a single `macos-latest` for both jobs (upstream keeps
+`[macos-15, macos-26, xcode-27]`; don't let a sync put that back). From 2026-12-14 the fork's macOS jobs were
+cancelled with "The job was not acquired by Runner of type hosted even after multiple attempts" while
+upstream's got runners within minutes; fewer jobs did not fix it, and the cause was not found. If CI stays
+red that way, run `./script/test.sh` locally, which is the same check.
 `.github/gh-actions-runner-xcode-select.sh` selects Xcode 26 on `macos-15`/`macos-26` and keeps the
-image's default Xcode on `xcode-27`.
+image's default Xcode otherwise.
 
 Dropping the runner did not drop macOS 14 support: the deployment target is still 13.0
 (`xcode/project.yml`, `Package.swift`), and the `#available(macOS 14, *)` guards in `nativeActivation.swift`
