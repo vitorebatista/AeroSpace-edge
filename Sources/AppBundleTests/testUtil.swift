@@ -74,6 +74,7 @@ func setUpWorkspacesForTests() {
 
     global_layoutForNextDetectedWindow = nil
     resetClosedWindowsCache()
+    resetWindowMruForTests()
 }
 
 extension ParsedCmd {

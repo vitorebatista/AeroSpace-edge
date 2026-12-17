@@ -20,6 +20,7 @@ aerospace-edge focus [-h|--help] [--ignore-floating] [--wrap-around]
                 (dfs-next|dfs-prev)
 aerospace-edge focus [-h|--help] --window-id <window-id>
 aerospace-edge focus [-h|--help] --dfs-index <dfs-index>
+aerospace-edge focus [-h|--help] (mru-next|mru-prev)
 ```
 
 ## Description
@@ -79,3 +80,11 @@ Contrary to i3, `focus` command doesn’t have a separate argument to focus floa
 `(dfs-next|dfs-prev)`
 
 : Set focus to the window before or after the current window in the depth-first order (top-to-bottom and left-to-right) of windows in the current workspace tree. In this mode, `--boundaries` must be `workspace` (the default) and `--boundaries-action` can be set to one of `(stop|fail|wrap-around-the-workspace)`.
+
+`(mru-next|mru-prev)`
+
+: Set focus to the next or previous window in the most-recently-used order of windows in the current workspace, similar to ctrl-tab in web browsers.
+
+  When the command is triggered by a binding with modifiers (e.g. `alt-tab = 'focus mru-next'`), consecutive invocations while the modifiers are held form a single cycle that walks the MRU list further: the first invocation focuses the previously used window, the second one the window used before it, and so on. The MRU order is updated only when the modifiers (except `shift`) are released. Bindings with and without `shift` (e.g. `alt-tab` and `alt-shift-tab`) continue the same cycle.
+
+  Without modifiers (or when invoked from the CLI), every invocation is a separate cycle, so `focus mru-next` switches between the two most recently used windows, like [`focus-back-and-forth`](focus-back-and-forth.md) (but limited to the current workspace).

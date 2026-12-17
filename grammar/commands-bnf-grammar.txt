@@ -40,6 +40,7 @@ aerospace-edge -h;
     | focus --window-id <window_id>
     | focus --dfs-index <number>
     | focus [<focus_dfs_relative_flag>]... (dfs-next|dfs-prev) [<focus_dfs_relative_flag>]...
+    | focus (mru-next|mru-prev)
 
     | focus-back-and-forth
 
