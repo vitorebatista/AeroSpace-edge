@@ -32,9 +32,8 @@ Maintainer runbook for the `vitorebatista/AeroSpace-edge` fork. All credit for A
   milestone is done**: the entries under "Deliberately NOT ported" that were deferred to it are now
   merged (marked below). The next sync is `git merge upstream/main` (see "Updating the fork").
 - **Last upstream review point:** upstream `main` @ `dadbd5e3`, 121 open upstream PRs (open PRs
-  reviewed up to #2443), reviewed 2026-12-11. Queued for porting: #2388 #2389 #2393 #2395 #2399 #2402
-  #2405 #2410 #2411 #2418 #2438 #2439 #2443, plus #2433 and native-tab #2396/#2417 (re-check against the
-  `experimental-native-tabs` flag). #2392 landed upstream as `d3baa2f8`. (Previous point: `0921fb81`,
+  reviewed up to #2443), reviewed 2026-12-11. The queue was ported on 2026-12-17 (fork PRs #109–#122, see
+  "Already backported"); native-tab #2396/#2417 skipped. #2392 landed upstream as `d3baa2f8`. (Previous point: `0921fb81`,
   115 open PRs reviewed up to #2385, 2026-11-09.) New work after this point is what a future sync should
   look at. The 2026-11-09 sync found about 150 new `main` commits (`c548c7f8..0921fb81`) and about 60
   new open PRs. It opened fork PRs #77–#94 (see the 2026-11-09 entries in the lists below). Fork PRs
@@ -140,7 +139,11 @@ focus, #35), `3e381925` (env-var docs, #36), `cfd4eab2` (menu-bar focus steal, #
 `0921fb81` (macOS 27 menu images, #79), `846f1a22` (concurrent native state/floating rects, #92),
 `d080afe4` (`layout --for-next-detected-window`, #94).
 
+- **2026-12-17 ports (open upstream PRs → fork PR):** #2388→#109, #2402→#114, #2418→#118, #2438→#119, #2389→#110, #2393→#111, #2395→#112, #2405→#115, #2410→#116, #2411→#117, #2439→#120, #2443→#121, #2433→#122 (all merged). #2399→#113 is open, held for review (private SkyLight API).
+
 ### Deliberately NOT ported (skip unless explicitly requested)
+
+- **Native tabs #2396 / #2417** (2026-12-17): competing designs for tab-group identity, both behind `experimental-native-tabs` (off by default). Skipped until upstream picks one.
 - Upstream PR **#2114** "Add sticky window support" — duplicate of our `layout sticky` (PR #2083/#21).
 - Upstream PR **#2108** "cycle window size at edge" — conflicts; not requested.
 - ~~Large upstream-`main` refactors after our base~~ **merged by the 2026-11 full resync**: the `on-window-detected[*].if` type change
