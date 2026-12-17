@@ -35,10 +35,9 @@ jobs:
         # brownouts through October, and retires it on 2026-11-02.
         # https://github.com/actions/runner-images/issues/13518
         #
-        # Only macos-15: GitHub's macOS arm64 runners are capacity constrained, and in December 2026 most jobs of a
-        # 6-job matrix were cancelled unscheduled. The oldest image is the stricter compile gate: debug builds target
-        # the build machine's macOS, so missing `#available` checks fail here. Move on when GitHub retires it
-        os: [macos-15]
+        # One image only: GitHub's macOS arm64 runners are capacity constrained, and in December 2026 most jobs of a
+        # 6-job matrix were cancelled before a runner picked them up. macos-latest follows GitHub's newest stable image
+        os: [macos-latest]
     name: build-debug
     runs-on: ${{ matrix.os }}
     steps:
@@ -57,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15] # See build-debug
+        os: [macos-latest] # See build-debug
     name: build-release
     runs-on: ${{ matrix.os }}
     steps:
