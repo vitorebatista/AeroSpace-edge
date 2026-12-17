@@ -27,8 +27,8 @@ final class Monitor: TreeNode, NonLeafTreeNodeObject {
     @MainActor var isLive: Bool { pointToMonitor[info.rect.topLeftCorner] === self }
 }
 
-@MainActor private func rearrangeMonitors() {
-    let newMonitorInfos = globalUnsortedMonitorInfos
+@MainActor func gcMonitors(_ monitorInfos: [MonitorInfo] = globalUnsortedMonitorInfos) {
+    let newMonitorInfos = monitorInfos
     // While all displays are momentarily off during display reconfiguration (e.g. opening the lid with external
     // monitors attached), `NSScreen.screens` is empty. There is nowhere to move the workspaces to, so keep the
     // current monitors until the next refresh sees a settled screen list. (fork 01e97d8b)
@@ -82,10 +82,10 @@ final class Monitor: TreeNode, NonLeafTreeNodeObject {
     }
 
     var monitors = oldPointToMonitor.values.sortedBy { $0.info.rect.topLeftCorner.vectorLength } // [Monitor]
-    let monitorInfos = newMonitorPoints.values.sortedBy { $0.rect.topLeftCorner.vectorLength } // [MonitorInfo]
+    let unmatchedInfos = newMonitorPoints.values.sortedBy { $0.rect.topLeftCorner.vectorLength }
 
     let mainMonitor = pointToMonitor[Point(x: 0, y: 0)] ?? pointToMonitor.first?.value
-    while monitors.count > monitorInfos.count, let mainMonitor {
+    while monitors.count > unmatchedInfos.count, let mainMonitor {
         let monitor = monitors.removeLast()
         for child in monitor.children {
             switch child.nodeCases {
@@ -107,12 +107,12 @@ final class Monitor: TreeNode, NonLeafTreeNodeObject {
     }
 
     for j in monitors.indices {
-        monitors[j]._info = monitorInfos.getOrNil(atIndex: j).orDie()
+        monitors[j]._info = unmatchedInfos.getOrNil(atIndex: j).orDie()
         pointToMonitor[monitors[j].info.rect.topLeftCorner] = monitors[j]
     }
 
     var i = monitors.count
-    while let monitorInfo = monitorInfos.getOrNil(atIndex: i) {
+    while let monitorInfo = unmatchedInfos.getOrNil(atIndex: i) {
         let monitor = Monitor(monitorInfo)
         monitors.append(monitor)
         pointToMonitor[monitor.info.rect.topLeftCorner] = monitor
@@ -130,11 +130,11 @@ extension MonitorInfo {
         if let existing = pointToMonitor[rect.topLeftCorner] {
             return existing
         }
-        rearrangeMonitors() // If monitor configuration changed
+        gcMonitors() // If monitor configuration changed
         if let existing = pointToMonitor[rect.topLeftCorner] {
             return existing
         }
-        // `rearrangeMonitors` only knows the monitors that `NSScreen.screens` reports *right now*. If `self` isn't
+        // `gcMonitors` only knows the monitors that `NSScreen.screens` reports *right now*. If `self` isn't
         // one of them, retrying can never succeed, and recursing spun until the stack blew (EXC_BAD_ACCESS on the
         // stack guard). That happens for real during display reconfiguration: opening the lid with external monitors
         // attached hands callers a `MonitorInfo` snapshot that `NSScreen.screens` has already invalidated.
@@ -157,11 +157,5 @@ extension MonitorInfo {
 
     @MainActor func bindWorkspace(_ workspace: Workspace) -> Bool {
         return toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().bindWorkspace(workspace)
-    }
-}
-
-@MainActor func gcMonitors() {
-    if pointToMonitor.count != globalUnsortedMonitorInfos.count {
-        rearrangeMonitors()
     }
 }
