@@ -123,6 +123,9 @@ enum GlobalObserver {
             using: onScreenParamsChanged,
         )
 
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { @MainActor event in
+            onLeftMouseDown(event.locationInWindow.asMyPoint.withYAxisFlipped)
+        }
         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
             guard let token: RunSessionGuard = .isServerEnabled else { return }
             // todo reduce number of refreshSession in the callback
