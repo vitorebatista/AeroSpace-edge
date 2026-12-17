@@ -26,6 +26,20 @@ The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
+## Unreleased
+
+Backports of open upstream PRs (fork PRs #109–#122):
+
+- New `focus mru-next` / `focus mru-prev`: ctrl-tab-style window cycling ([#2433](https://github.com/nikitabobko/AeroSpace/pull/2433), #122).
+- Popups: Typeless status window, Finder progress window and alerts, Dew Picture in Picture ([#2402](https://github.com/nikitabobko/AeroSpace/pull/2402), [#2418](https://github.com/nikitabobko/AeroSpace/pull/2418), [#2438](https://github.com/nikitabobko/AeroSpace/pull/2438); #114, #118, #119). Helium windows tile instead of being dialogs ([#2388](https://github.com/nikitabobko/AeroSpace/pull/2388), #109).
+- Focus is restored natively when a closed window's app has a window on another workspace ([#2389](https://github.com/nikitabobko/AeroSpace/pull/2389), #110).
+- Only the window under the mouse-down counts as dragged ([#2393](https://github.com/nikitabobko/AeroSpace/pull/2393), #111).
+- The CLI socket is re-created if its file is deleted ([#2395](https://github.com/nikitabobko/AeroSpace/pull/2395), #112).
+- Monitor geometry refreshes after a resolution change at the same origin ([#2405](https://github.com/nikitabobko/AeroSpace/pull/2405), #115).
+- No refresh loop from `AXMoved` of windows hidden in the corner ([#2410](https://github.com/nikitabobko/AeroSpace/pull/2410), #116).
+- The menu bar label no longer takes 100+ MB of graphics memory per refresh ([#2411](https://github.com/nikitabobko/AeroSpace/pull/2411), #117).
+- Closed-windows cache: not restored when macOS reuses a single window's id, and caching no longer creates workspace containers ([#2439](https://github.com/nikitabobko/AeroSpace/pull/2439), [#2443](https://github.com/nikitabobko/AeroSpace/pull/2443); #120, #121).
+
 ## v1.19 (2026-12-17): upstream resync to `dadbd5e3`
 
 Fork PR #107. Merges upstream `main` `0921fb81..dadbd5e3` (74 commits). User-visible upstream changes:
