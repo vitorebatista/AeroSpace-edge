@@ -36,7 +36,7 @@ import Common
                     case isMacosFullscreen:
                         if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
-                        window.bind(to: workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
+                        window.bindAsMacosFullscreenWindow(to: workspace)
                     case isMacosMinimized:
                         if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
@@ -62,6 +62,7 @@ import Common
     _ cm: CancellationMode,
 ) async throws {
     window.layoutReason = .standard
+    if window.bindInPlaceOfMacosFullscreenPlaceholder(workspace) { return }
     var relayoutResult: ResOrTimeout<Void> = .res(())
     switch prevParentKind {
         case .floatingWindowsContainer:
