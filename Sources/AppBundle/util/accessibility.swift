@@ -4,25 +4,76 @@ import PrivateApi
 
 @MainActor
 func waitForAccessibilityPermission_nonCancellable() async {
-    let options = [axTrustedCheckOptionPrompt: true]
+    let promptOptions = axTrustedCheckOptions(prompt: true)
+    let pollOptions = axTrustedCheckOptions(prompt: false)
     while true {
-        let status = TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt
-            ? AXIsProcessTrustedWithOptions(options as CFDictionary)
-            : AXIsProcessTrusted()
-        if status {
+        let prompt = TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt
+        if AXIsProcessTrustedWithOptions(prompt ? promptOptions : pollOptions) {
             TrayMenuModel.shared.axPermissionStatus = .granted
             break
         }
-        if TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt {
-            resetAccessibility() // Because macOS doesn't reset it for us when the app signature changes...
+        if prompt {
+            await resetAccessibility() // Because macOS doesn't reset it for us when the app signature changes...
+            if #available(macOS 27.3, *) { // macOS 27.3 doesn't show the prompt itself anymore...
+                showAccessibilityPermissionPrompt()
+            }
         }
         TrayMenuModel.shared.axPermissionStatus = .waiting
-        try? await Task.sleep(for: .seconds(1))
+        let poll = Task.startUnstructured { try? await Task.sleep(for: .seconds(1)) }
+        TrayMenuModel.shared.axPermissionStatusPoll = poll
+        await poll.value
     }
 }
 
-private func resetAccessibility() {
-    _ = try? Process.run(URL(filePath: "/usr/bin/tccutil"), arguments: ["reset", "Accessibility", aeroSpaceAppId])
+@available(macOS 27.3, *)
+@MainActor
+private func showAccessibilityPermissionPrompt() {
+    let alert = NSAlert()
+    alert.messageText = "\(aeroSpaceAppName) needs macOS permission to move windows."
+    alert.informativeText = """
+        Please add \(aeroSpaceAppName.singleQuoted) to the list in 'System & App Protection Override'.
+
+        NOTE: \(aeroSpaceAppName) will effectively be able to control the computer on your behalf. macOS will rightfully scream at you that it's a powerful permission.
+
+        \(aeroSpaceAppName) doesn't read your personal data. \(aeroSpaceAppName) doesn't even have access to the internet. But it's up to you to decide whether you trust \(aeroSpaceAppName).
+        """
+    alert.addButton(withTitle: "Open 'System Settings'")
+    alert.addButton(withTitle: "Close")
+    NSApp.activate()
+    if alert.runModal() == .alertFirstButtonReturn,
+       let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    {
+        NSWorkspace.shared.open(url)
+    }
+}
+
+private func axTrustedCheckOptions(prompt: Bool) -> CFDictionary {
+    var options: [String: Any] = [axTrustedCheckOptionPrompt: prompt]
+    if #available(macOS 27.3, *) {
+        // #macos27 Resolve the 27.3 constants at runtime for builds made with older SDKs
+        func constant(_ name: String) -> String? {
+            guard let bundle = CFBundleGetBundleWithIdentifier("com.apple.ApplicationServices" as CFString) else { return nil }
+            guard let address = unsafe CFBundleGetDataPointerForName(bundle, name as CFString) else { return nil }
+            return unsafe address.load(as: CFString.self) as String
+        }
+        if let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+           let value = constant("kAXTrustedCheckTargetAllApplications")
+        {
+            options[key] = value
+        }
+    }
+    return options as CFDictionary
+}
+
+private func resetAccessibility() async {
+    await withCheckedContinuation { cont in
+        let th = Thread {
+            let proc = try? Process.run(URL(filePath: "/usr/bin/tccutil"), arguments: ["reset", "Accessibility", aeroSpaceAppId])
+            proc?.waitUntilExit()
+            cont.resume()
+        }
+        th.start()
+    }
 }
 
 protocol ReadableAttr: Sendable {
@@ -281,7 +332,7 @@ enum Ax {
         key: kAXWindowsAttribute,
         getter: { ($0 as? NSArray)?.map { any in
             let ax = any as! AXUIElement
-            return (ax.containingNativeWindowId().valueOrNil, ax)
+            return (ax.containingNativeWindowId().valueOrNil(), ax)
         } ?? [] },
     )
     static let focusedWindowAttr = ReadableAttrImpl<WindowIdAndAxUiElementMock>(
@@ -346,45 +397,45 @@ private func windowOrNil(_ any: Any?) -> WindowIdAndAxUiElementMock? {
     let potentialWindow = castToAxUiElementMock(any as AnyObject)
     // Filter out non-window objects (e.g. Finder's desktop)
     return switch potentialWindow.containingNativeWindowId() {
-        case .succ(let windowId): (windowId, potentialWindow)
-        case .fail, .timeout: nil
+        case .res(let windowId?): (windowId, potentialWindow)
+        case .res(nil), .timeout: nil
     }
 }
 
 extension AXUIElement: AxUiElementMock {
-    func getIndividual<Attr: ReadableAttr>(_ attr: Attr) -> AxResult<Attr.T> {
+    func getIndividual<Attr: ReadableAttr>(_ attr: Attr) -> ResOrTimeout<Attr.T?> {
         let state = signposter.beginInterval(#function, "attr: \(attr.key) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }
         var raw: AnyObject?
         return switch unsafe AXUIElementCopyAttributeValue(self, attr.key as CFString, &raw) {
-            case .success: raw.flatMap(attr.getter).map(AxResult.succ) ?? .fail
+            case .success: .res(raw.flatMap(attr.getter))
             case let error: .init(error)
         }
     }
 
-    func getMultiple<each Attr: ReadableAttr>(_ attr: repeat each Attr) -> (repeat AxResult<(each Attr).T>) {
+    func getMultiple<each Attr: ReadableAttr>(_ attr: repeat each Attr, stopOnError: Bool) -> (repeat ResOrTimeout<(each Attr).T?>) {
         var keys: [CFString] = []
         for attr in repeat each attr { keys.append(attr.key as CFString) }
         let state = signposter.beginInterval(#function, "attrs: \(keys) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }
         var raw: CFArray?
-        let error = unsafe AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &raw)
+        let error = unsafe AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, stopOnError ? .stopOnError : [], &raw)
         let values: [AnyObject] = error == .success ? raw as [AnyObject]? ?? [] : []
         let axValueTypeId = AXValueGetTypeID()
         let nullType = CFNullGetTypeID()
         var index = 0
-        func value<A: ReadableAttr>(_ attr: A) -> AxResult<A.T> {
+        func value<A: ReadableAttr>(_ attr: A) -> ResOrTimeout<A.T?> {
             defer { index += 1 }
             if error != .success { return .init(error) }
-            guard let value = values.getOrNil(atIndex: index) else { return .fail }
+            guard let value = values.getOrNil(atIndex: index) else { return .res(nil) }
             let type = CFGetTypeID(value)
-            if type == nullType { return .fail } // For confidence
+            if type == nullType { return .res(nil) } // For confidence
             // See AXUIElementCopyMultipleAttributeValues docs
             if type == axValueTypeId && AXValueGetType(value as! AXValue).rawValue == kAXValueAXErrorType {
                 var attrError: AXError = .failure
-                return unsafe AXValueGetValue(value as! AXValue, .axError, &attrError) ? .init(attrError) : .fail
+                return unsafe AXValueGetValue(value as! AXValue, .axError, &attrError) ? .init(attrError) : .res(nil)
             }
-            return attr.getter(value).map(AxResult.succ) ?? .fail
+            return .res(attr.getter(value))
         }
         return (repeat value(each attr))
     }
@@ -397,50 +448,36 @@ extension AXUIElement: AxUiElementMock {
         return AXUIElementSetAttributeValue(self, attr.key as CFString, value) == .success
     }
 
-    func containingNativeWindowId() -> AxResult<CGWindowID> {
+    func containingNativeWindowId() -> ResOrTimeout<CGWindowID?> {
         let state = signposter.beginInterval(#function, "axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }
         var cgWindowId = CGWindowID()
         return switch unsafe _AXUIElementGetWindow(self, &cgWindowId) {
-            case .success: cgWindowId != kCGNullWindowID ? .succ(cgWindowId) : .fail
+            case .success: .res(cgWindowId != kCGNullWindowID ? cgWindowId : nil)
             case let error: .init(error)
         }
     }
 }
 
-enum AxResult<T> {
-    case succ(T)
-    case fail
-    case timeout
-
-    fileprivate init(_ error: AXError) {
-        // AXUIElementSetMessagingTimeout docs: "If the timeout is exceeded, kAXErrorCannotComplete is returned"
-        self = error == .cannotComplete ? .timeout : .fail
-    }
-
-    var valueOrNil: T? {
-        switch self {
-            case .succ(let value): value
-            case .fail, .timeout: nil
-        }
-    }
-
-    var asResOrTimeout: ResOrTimeout<T?> {
-        switch self {
-            case .succ(let value): .succ(value)
-            case .fail: .succ(nil)
-            case .timeout: .timeout
-        }
-    }
-}
-
 enum ResOrTimeout<T> {
-    case succ(T)
+    case res(T)
     case timeout
+
+    fileprivate init<U>(_ error: AXError) where T == U? {
+        // AXUIElementSetMessagingTimeout docs: "If the timeout is exceeded, kAXErrorCannotComplete is returned"
+        self = error == .cannotComplete ? .timeout : .res(nil)
+    }
 
     var valueOrNilIfTimeout: T? {
         switch self {
-            case .succ(let value): value
+            case .res(let value): value
+            case .timeout: nil
+        }
+    }
+
+    func valueOrNil<U>() -> U? where T == U? {
+        switch self {
+            case .res(let value): value
             case .timeout: nil
         }
     }
@@ -449,14 +486,14 @@ enum ResOrTimeout<T> {
 extension ResOrTimeout {
     func map<R>(_ transform: (T) -> R) -> ResOrTimeout<R> {
         switch self {
-            case .succ(let value): .succ(transform(value))
+            case .res(let value): .res(transform(value))
             case .timeout: .timeout
         }
     }
 
     func flatMap<R>(_ transform: (T) -> ResOrTimeout<R>) -> ResOrTimeout<R> {
         switch self {
-            case .succ(let value): transform(value)
+            case .res(let value): transform(value)
             case .timeout: .timeout
         }
     }
@@ -465,15 +502,15 @@ extension ResOrTimeout {
 extension ResOrTimeout<Bool> {
     func or(_ other: () -> ResOrTimeout<Bool>) -> ResOrTimeout<Bool> {
         switch self {
-            case .succ(true), .timeout: self
-            case .succ(false): other()
+            case .res(true), .timeout: self
+            case .res(false): other()
         }
     }
 
     func and(_ other: () -> ResOrTimeout<Bool>) -> ResOrTimeout<Bool> {
         switch self {
-            case .succ(false), .timeout: self
-            case .succ(true): other()
+            case .res(false), .timeout: self
+            case .res(true): other()
         }
     }
 }
