@@ -26,13 +26,15 @@ Maintainer runbook for the `vitorebatista/AeroSpace-edge` fork. All credit for A
 
 ## Sync state (update this section every sync)
 
-- **Upstream base (last merged upstream `main`):** `dadbd5e3`, merged by `resync/2026-12-11`. Previous base
+- **Upstream base (last merged upstream `main`):** `1bca9751`, merged by `resync/2026-12-22` (fork PR #125; Swift
+  toolchain 6.4.3). Before that `dadbd5e3`, merged by `resync/2026-12-11`. Previous base
   `0921fb81`, merged by the full resync (branch `resync/upstream-main`, 2026-11-09). Everything on upstream `main` up to and including
   `0921fb81` is in the fork. The original branch point was `63e0976b`. The **"track upstream main"
   milestone is done**: the entries under "Deliberately NOT ported" that were deferred to it are now
   merged (marked below). The next sync is `git merge upstream/main` (see "Updating the fork").
-- **Last upstream review point:** upstream `main` @ `dadbd5e3`, 121 open upstream PRs (open PRs
-  reviewed up to #2443), reviewed 2026-12-11. The queue was ported on 2026-12-17 (fork PRs #109–#122, see
+- **Last upstream review point:** upstream `main` @ `1bca9751`, 142 open upstream PRs (open PRs
+  reviewed up to #2489), reviewed 2026-12-22. Ported as fork PRs #126–#133, stacked on #125. (Previous point: `dadbd5e3`, 121 open
+  upstream PRs reviewed up to #2443, 2026-12-11.) The queue was ported on 2026-12-17 (fork PRs #109–#122, see
   "Already backported"); native-tab #2396/#2417 skipped. #2392 landed upstream as `d3baa2f8`. (Previous point: `0921fb81`,
   115 open PRs reviewed up to #2385, 2026-11-09.) New work after this point is what a future sync should
   look at. The 2026-11-09 sync found about 150 new `main` commits (`c548c7f8..0921fb81`) and about 60
@@ -141,10 +143,12 @@ focus, #35), `3e381925` (env-var docs, #36), `cfd4eab2` (menu-bar focus steal, #
 `0921fb81` (macOS 27 menu images, #79), `846f1a22` (concurrent native state/floating rects, #92),
 `d080afe4` (`layout --for-next-detected-window`, #94).
 
-- **2026-12-17 ports (open upstream PRs → fork PR):** #2388→#109, #2402→#114, #2418→#118, #2438→#119, #2389→#110, #2393→#111, #2395→#112, #2405→#115, #2410→#116, #2411→#117, #2439→#120, #2443→#121, #2433→#122 (all merged). #2399→#113 is open, held for review (private SkyLight API).
+- **2026-12-17 ports (open upstream PRs → fork PR):** #2388→#109, #2402→#114, #2418→#118, #2438→#119, #2389→#110, #2393→#111, #2395→#112, #2405→#115, #2410→#116, #2411→#117, #2439→#120, #2443→#121, #2433→#122 (all merged). #2399→#113 was closed 2026-12-22, superseded by #2467→#133.
+- **2026-12-22 ports (open upstream PRs → fork PR, stacked on resync #125):** #2484→#126, #2464→#127, #2489→#128, #2485→#129, #2451→#130, #2471→#131 (only the `refreshModel` commit and a test; the rest was already in the fork), #2479→#132, #2467→#133.
 
 ### Deliberately NOT ported (skip unless explicitly requested)
 
+- **2026-12-22 review:** #2481 (redundant `getAxSize` in `hideInCorner`; the fork already skips the AX read for tiled windows, fork 62e757a1). #2470 (overlaps #2405/#2471). #2482/#2483 (concurrent layout/parking; held until upstream merges them). #2465/#2486 (layout restore across restarts; the fork has had it since v1.16). #2463 (window borders; the fork has `focused-window-border`). #2488 (window switcher), #2487 (double-tap modifiers), #2477 (empty tile part): large features. #2474/#2475/#2476/#2478: small features, not requested.
 - **Native tabs #2396 / #2417** (2026-12-17): competing designs for tab-group identity, both behind `experimental-native-tabs` (off by default). Skipped until upstream picks one.
 - Upstream PR **#2114** "Add sticky window support" — duplicate of our `layout sticky` (PR #2083/#21).
 - Upstream PR **#2108** "cycle window size at edge" — conflicts; not requested.
