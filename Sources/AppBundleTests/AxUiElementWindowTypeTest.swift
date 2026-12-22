@@ -22,7 +22,10 @@ func checkAxDumpsRecursive(_ dir: URL) throws {
         let rawJson = try JSONSerialization.jsonObject(with: Data.init(contentsOf: file), options: [.json5Allowed]) as! [String: Any]
         let json = Json.newOrDieRecursive(rawJson).asDictOrDie
         let app = json["Aero.AXApp"]!.asDictOrDie
-        let appBundleId = (rawJson["Aero.App.appBundleId"] as? String).flatMap { KnownBundleId.init(rawValue: $0) }
+        let appBundleId = KnownBundleId.new(
+            bundleId: rawJson["Aero.App.appBundleId"] as? String,
+            execName: (rawJson["Aero.App.nsApp.execPath"] as? String).flatMap { URL(string: $0)?.lastPathComponent },
+        )
         let windowLevel = json["Aero.windowLevel"].map { MacOsWindowLevel.fromJson($0) ?? dieT() }
         let activationPolicy: NSApplication.ActivationPolicy = .from(string: rawJson["Aero.App.nsApp.activationPolicy"] as! String)
         assertEquals(
@@ -39,21 +42,21 @@ func checkAxDumpsRecursive(_ dir: URL) throws {
 }
 
 extension [String: Json]: AxUiElementMock {
-    public func getIndividual<Attr>(_ attr: Attr) -> AxResult<Attr.T> where Attr: ReadableAttr {
+    public func getIndividual<Attr>(_ attr: Attr) -> ResOrTimeout<Attr.T?> where Attr: ReadableAttr {
         guard let value = self[attr.key] else {
-            return isSynthetic ? dieT("\(self) doesn't contain \(attr.key)") : .fail
+            return isSynthetic ? dieT("\(self) doesn't contain \(attr.key)") : .res(nil)
         }
         if let value = value.rawValue {
-            return .succ(attr.getter(value as AnyObject)
+            return .res(attr.getter(value as AnyObject)
                 ?? dieT("Value \(value) (of type \(Swift.type(of: value))) isn't convertible to \(attr.key)"))
         } else {
-            return .fail
+            return .res(nil)
         }
     }
 
     private var isSynthetic: Bool { self[kAXAeroSynthetic] != nil }
 
-    public func containingNativeWindowId() -> AxResult<CGWindowID> { .succ(_containingNativeWindowId()) }
+    public func containingNativeWindowId() -> ResOrTimeout<CGWindowID?> { .res(_containingNativeWindowId()) }
 
     private func _containingNativeWindowId() -> CGWindowID {
         let windowId = self["Aero.windowId_native"]?.asInt64OrNil ?? dieT()

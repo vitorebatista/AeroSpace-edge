@@ -63,6 +63,9 @@ func setUpWorkspacesForTests() {
         }
         workspace.normalizationOverride = [:]
     }
+    for child in macosMinimizedWindowsContainer.children + macosPopupWindowsContainer.children {
+        child.unbindFromParent()
+    }
     check(Workspace.get(byName: "setUpWorkspacesForTests").focusWorkspace())
     Workspace.garbageCollectUnusedWorkspaces()
     check(globalFocus.workspace.isEffectivelyEmpty)
@@ -71,6 +74,7 @@ func setUpWorkspacesForTests() {
 
     TestApp.shared.focusedWindow = nil
     TestApp.shared.windows = []
+    NativeFocusReboundGuard.shared.clear()
 
     global_layoutForNextDetectedWindow = nil
     resetClosedWindowsCache()

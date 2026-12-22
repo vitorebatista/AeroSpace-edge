@@ -6,6 +6,19 @@ import Testing
 struct TreeNodeTest {
     init() { setUpWorkspacesForTests() }
 
+    @Test func testWindowsToRestoreOnTerminationSkipsMacosPopups() {
+        let workspace = Workspace.get(byName: name)
+        let popup = TestWindow.new(id: 1, parent: macosPopupWindowsContainer)
+        defer { popup.unbindFromParent() }
+        let tiled = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        let floating = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
+        let unbound = TestWindow.new(id: 4, parent: workspace.rootTilingContainer)
+        unbound.unbindFromParent()
+
+        let windows = windowsToRestoreOnTermination([popup, tiled, floating, unbound])
+        #expect(windows == [tiled, floating, unbound])
+    }
+
     @Test func testChildParentCyclicReferenceMemoryLeak() {
         let workspace = Workspace.get(byName: name) // Don't cache root node
         let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
@@ -144,6 +157,29 @@ struct TreeNodeTest {
         assertEquals(
             workspace.rootTilingContainer.layoutDescription,
             .v_tiles([.window(1), .window(2)]),
+        )
+    }
+
+    @Test func testNormalizeContainers_flattenInsideMustBeFlattenedContainer() {
+        config.enableNormalizationFlattenContainers = true
+        let workspace = Workspace.get(byName: name)
+        var window4: TestWindow!
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TilingContainer.newVTiles(parent: $0, adaptiveWeight: 1).apply {
+                TestWindow.new(id: 2, parent: $0).lifeStatus = .invisible
+                TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1).apply {
+                    TestWindow.new(id: 3, parent: $0)
+                    window4 = TestWindow.new(id: 4, parent: $0)
+                }
+            }
+        }
+        workspace.normalizeContainers()
+        window4.unbindFromParent()
+        workspace.normalizeContainers()
+        assertEquals(
+            workspace.rootTilingContainer.layoutDescription,
+            .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]),
         )
     }
 

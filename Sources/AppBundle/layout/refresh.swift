@@ -66,9 +66,12 @@ func runHeavyCompleteRefreshSession(
         try await $refreshSessionEvent.withValue(event) {
             let nativeFocused = try await getNativeFocusedWindow(.cancellable)
             if let nativeFocused { try await debugWindowsIfRecording(nativeFocused, .cancellable) }
+            // updateFocusCache reveals a focused window's workspace, so inspect visibility first.
+            let shouldOptimisticallyPreLayout =
+                optimisticallyPreLayoutWorkspaces && (nativeFocused?.nodeWorkspace.map { !$0.isVisible } ?? true)
             updateFocusCache(nativeFocused)
 
-            if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces { try await layoutWorkspaces() }
+            if shouldLayoutWorkspaces && shouldOptimisticallyPreLayout { try await layoutWorkspaces() }
 
             await refreshModel_nonCancellable()
             try await refresh()
@@ -77,6 +80,7 @@ func runHeavyCompleteRefreshSession(
             updateTrayText()
             SecureInputPanel.shared.refresh()
             try await normalizeLayoutReason()
+            normalizeContainers() // normalizeLayoutReason might have attached and detached windows
             if shouldLayoutWorkspaces { try await layoutWorkspaces() }
         }
     }
@@ -146,6 +150,7 @@ func refreshModel_nonCancellable() async {
     if refreshSessionEvent?.isFocusFollowsMouse == true {
         await checkOnFocusChangedCallbacks_nonCancellable()
     } else {
+        gcMonitors() // Must go first. Light sessions and refresh() must not see stale monitors
         Workspace.garbageCollectUnusedWorkspaces()
         Workspace.forceAssignWorkspaces()
         await checkOnFocusChangedCallbacks_nonCancellable()

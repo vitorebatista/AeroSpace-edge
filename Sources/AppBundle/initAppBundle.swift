@@ -2,9 +2,6 @@ import AppKit
 import Common
 import Foundation
 
-nonisolated(unsafe) var _experimentalNativeTabs: Bool? = nil
-var experimentalNativeTabs: Bool { unsafe _experimentalNativeTabs == true }
-
 @MainActor public func initAppBundle() {
     // Synchronously, before the scene builds: `@StateObject SettingsModel.shared` reads
     // `defaultConfigUrl`, which takes the unit-test branch (the build machine's source tree) while

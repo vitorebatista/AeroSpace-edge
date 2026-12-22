@@ -13,8 +13,8 @@ import Common
     for node in macosPopupWindowsContainer.children {
         let popup = (node as! MacWindow)
         let windowLevel = try await popup.getWindowLevel(.cancellable)
-        if try await popup.isWindowHeuristic(windowLevel, .cancellable) == .succ(true) {
-            if case .succ = try await popup.relayoutWindow(on: globalFocus.workspace, .cancellable) {
+        if try await popup.isWindowHeuristic(windowLevel, .cancellable) == .res(true) {
+            if case .res = try await popup.relayoutWindow(on: globalFocus.workspace, .cancellable) {
                 await runOnWindowDetected(ifConventional: popup)
             }
         }
@@ -34,15 +34,15 @@ import Common
                 guard let parent = window.windowParentCases else { continue }
                 switch true {
                     case isMacosFullscreen:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
-                        window.bind(to: workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
+                        window.bindAsMacosFullscreenWindow(to: workspace)
                     case isMacosMinimized:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
                     case isMacosWindowOfHiddenApp:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: workspace.macOsNativeHiddenAppsWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
                     default: break
@@ -62,7 +62,8 @@ import Common
     _ cm: CancellationMode,
 ) async throws {
     window.layoutReason = .standard
-    var relayoutResult: ResOrTimeout<Void> = .succ(())
+    if window.bindInPlaceOfMacosFullscreenPlaceholder(workspace) { return }
+    var relayoutResult: ResOrTimeout<Void> = .res(())
     switch prevParentKind {
         case .floatingWindowsContainer:
             window.bindAsFloatingWindow(to: workspace)

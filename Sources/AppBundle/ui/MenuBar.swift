@@ -56,7 +56,7 @@ public func menuBar(viewModel: TrayMenuModel, openSettings: @escaping () -> Void
                 primaryMenuButton(action, viewModel: viewModel, openSettings: openSettings)
             }
         } else {
-            Button("\(aeroSpaceAppName) requires accessibility permission to move windows") {
+            Button("\(aeroSpaceAppName) needs macOS permission to move windows") {
                 viewModel.axPermissionStatus = .waitingWithPrompt
             }
             primaryMenuButton(.quit, viewModel: viewModel, openSettings: openSettings)
