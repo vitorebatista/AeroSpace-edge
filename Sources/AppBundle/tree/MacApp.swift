@@ -70,7 +70,7 @@ final class MacApp: AbstractApp {
         self.axApp = .init(axApp)
         self.pid = pid // Not nsApp.processIdentifier: it's -1 for some apps (see resolveRealPid)
         self.rawAppBundleId = nsApp.bundleIdentifier
-        self.appId = nsApp.bundleIdentifier.flatMap { KnownBundleId.init(rawValue: $0) }
+        self.appId = KnownBundleId.new(bundleId: nsApp.bundleIdentifier, execName: nsApp.executableURL?.lastPathComponent)
         assert(!axSubscriptions.isEmpty)
         self.appAxSubscriptions = .init(axSubscriptions)
         self.thread = thread
