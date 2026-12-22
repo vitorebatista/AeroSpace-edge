@@ -3,7 +3,7 @@
 This fork backports upstream pull requests that are already implemented in
 [nikitabobko/AeroSpace](https://github.com/nikitabobko/AeroSpace) but not yet merged into an
 upstream release. Since the 2026-11 full resync the fork also merges upstream `main` (currently up to
-`dadbd5e3`); before that, every backport sat on upstream `main` at commit `63e0976b`.
+`1bca9751`); before that, every backport sat on upstream `main` at commit `63e0976b`.
 
 Each entry links the original upstream PR (where all credit belongs) and the corresponding fork
 PR that backports it. This fork is not an official release and is not affiliated with or endorsed
@@ -17,7 +17,7 @@ AeroSpace-edge versions itself independently of upstream, as `1.MINOR[.PATCH]`:
 - **patch** — a fix, docs, or packaging change that adds no new behavior.
 - **major** — reserved for a breaking change to config syntax or the CLI.
 
-The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded here and in
+The last upstream `main` commit merged into the fork (`1bca9751`) is recorded here and in
 [`dev-docs/fork-maintenance.md`](./dev-docs/fork-maintenance.md) rather than in the version string.
 
 > **Renumbered 2026-08-27.** Releases 1 through 10 were originally published as
@@ -25,6 +25,23 @@ The last upstream `main` commit merged into the fork (`dadbd5e3`) is recorded he
 > The old tags are gone, so links to them no longer resolve. The build attached to each release
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
+
+## Unreleased
+
+Upstream resync to `1bca9751` (fork PR #125): macOS 27.3 accessibility changes (`fe2dc612`), the
+`AxResult` → `ResOrTimeout` refactor, `resetAccessibility` waiting for its subprocess, native-tabs state
+in crash logs, Swift 6.4.3.
+
+Backports of open upstream PRs:
+
+- Cross-monitor same-app focus jump fixed with public APIs — [#2467](https://github.com/nikitabobko/AeroSpace/pull/2467) → fork #133 (replaces #113)
+- Windows keep their position and size after leaving native fullscreen — [#2479](https://github.com/nikitabobko/AeroSpace/pull/2479) → fork #132
+- Monitors are re-read at the start of every refresh — [#2471](https://github.com/nikitabobko/AeroSpace/pull/2471) → fork #131
+- Grok Bot "Point and Chat" overlay is not managed — [#2451](https://github.com/nikitabobko/AeroSpace/pull/2451) → fork #130
+- Wine windows are no longer ignored as popups — [#2485](https://github.com/nikitabobko/AeroSpace/pull/2485) → fork #129
+- iPhone Mirroring no longer bounces in the hide corner — [#2489](https://github.com/nikitabobko/AeroSpace/pull/2489) → fork #128
+- macOS popups are skipped when restoring windows on quit — [#2464](https://github.com/nikitabobko/AeroSpace/pull/2464) → fork #127
+- No redundant pre-layout on app activation — [#2484](https://github.com/nikitabobko/AeroSpace/pull/2484) → fork #126
 
 ## v1.20 (2026-12-17)
 
