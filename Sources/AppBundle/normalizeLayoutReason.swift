@@ -34,15 +34,15 @@ import Common
                 guard let parent = window.windowParentCases else { continue }
                 switch true {
                     case isMacosFullscreen:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bindAsMacosFullscreenWindow(to: workspace)
                     case isMacosMinimized:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
                     case isMacosWindowOfHiddenApp:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: workspace.macOsNativeHiddenAppsWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
                     default: break
