@@ -156,6 +156,7 @@ final class MacWindow: Window {
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {
             return
         }
+        NativeFocusReboundGuard.shared.clearIfTarget(windowId)
         forgetWindowInMru(windowId)
         cacheClosedWindowIfNeeded(windowId, skipSnapshot: skipClosedWindowsCache)
         let parent = unbindFromParent().parent
