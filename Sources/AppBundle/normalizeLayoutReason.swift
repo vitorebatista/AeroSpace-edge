@@ -34,15 +34,15 @@ import Common
                 guard let parent = window.windowParentCases else { continue }
                 switch true {
                     case isMacosFullscreen:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
-                        window.bind(to: workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
+                        window.bindAsMacosFullscreenWindow(to: workspace)
                     case isMacosMinimized:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: macosMinimizedWindowsContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
                     case isMacosWindowOfHiddenApp:
-                        if window.isFloating { try await window.asMacWindow().saveFloatingPositionIfNeeded() }
+                        if window.isFloating, let macWindow = window as? MacWindow { try await macWindow.saveFloatingPositionIfNeeded() }
                         window.layoutReason = .macos(prevParentKind: parent.kind)
                         window.bind(to: workspace.macOsNativeHiddenAppsWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER, index: INDEX_BIND_LAST)
                     default: break
@@ -62,6 +62,7 @@ import Common
     _ cm: CancellationMode,
 ) async throws {
     window.layoutReason = .standard
+    if window.bindInPlaceOfMacosFullscreenPlaceholder(workspace) { return }
     var relayoutResult: ResOrTimeout<Void> = .res(())
     switch prevParentKind {
         case .floatingWindowsContainer:
