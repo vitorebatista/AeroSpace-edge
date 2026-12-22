@@ -12,6 +12,7 @@ func interceptTermination(_ _signal: Int32) {
     signal(_signal, { (signal: Int32) in
         check(Thread.current.isMainThread)
         Task.startUnstructured { @MainActor in
+            await persistLayoutBeforeQuit()
             terminationHandler?.beforeTermination()
             exit(signal)
         }

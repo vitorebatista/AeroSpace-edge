@@ -126,8 +126,11 @@ struct MenuBarSection: View {
                     .help(SettingHelpTopic.menuBarItemPosition.content.tooltip)
                     Button("Relaunch to Apply") {
                         applyMenuBarItemPosition()
-                        relaunchAfterExit()
-                        terminateApp()
+                        Task.startUnstructured {
+                            await persistLayoutBeforeQuit()
+                            relaunchAfterExit()
+                            terminateApp()
+                        }
                     }
                     .disabled(viewModel.experimentalUISettings.menuBarItemPosition == livePosition)
                 }

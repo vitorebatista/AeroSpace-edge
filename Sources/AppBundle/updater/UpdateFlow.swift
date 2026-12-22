@@ -54,6 +54,7 @@ private func install(_ release: GitHubRelease) async {
         """
     alert.addButton(withTitle: "Relaunch")
     _ = alert.runModal()
+    await persistLayoutBeforeQuit()
     relaunchAfterExit()
     terminateApp()
 }
