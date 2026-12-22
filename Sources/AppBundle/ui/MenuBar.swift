@@ -98,6 +98,7 @@ private func primaryMenuButton(
         case .quit:
             Button("Quit \(aeroSpaceAppName)") {
                 Task.startUnstructured {
+                    await persistLayoutBeforeQuit()
                     terminationHandler?.beforeTermination()
                     terminateApp()
                 }

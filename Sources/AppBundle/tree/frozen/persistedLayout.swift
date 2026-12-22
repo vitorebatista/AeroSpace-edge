@@ -60,18 +60,34 @@ let focusedWorkspaceDefaultsKey = "last-focused-workspace"
 // loses at most the last couple of seconds of placement.
 private let persistDebounce: Duration = .seconds(2)
 @MainActor private var persistTask: Task<Void, Never>? = nil
+/// Off until ``restorePersistedLayout`` is done. Startup focuses workspaces before the restore reads the
+/// file, and the startup refresh can outlast the debounce: a write in between would replace the
+/// snapshot with the fresh-launch arrangement before the restore ever saw it.
+@MainActor private var isLayoutPersistEnabled = false
 
 /// Records the current placement shortly after the layout settles. Called from
 /// ``resetClosedWindowsCache``, which already fires on every command and mouse manipulation that can
 /// move a window.
 @MainActor func scheduleLayoutPersist() {
-    guard !isUnitTest, !serverArgs.isReadOnly else { return }
+    guard isLayoutPersistEnabled, !isUnitTest, !serverArgs.isReadOnly else { return }
     persistTask?.cancel()
     persistTask = Task.startUnstructured { @MainActor in
         // A cancelled sleep throws, which is exactly the "another change arrived, skip this write" path.
         guard (try? await Task.sleep(for: persistDebounce)) != nil else { return }
         await persistLayoutNow()
     }
+}
+
+/// Writes the snapshot now instead of after the debounce. Call before quitting on purpose (Quit,
+/// install an update, relaunch): otherwise the last couple of seconds, or a change that never
+/// scheduled a write, are lost and the next launch restores an older arrangement.
+///
+/// ponytail: reads every window's title over AX like the debounced write does, so an app that hangs
+/// on AX (1.5s messaging timeout) delays quitting by that much. Cap the wait if that ever shows up.
+@MainActor func persistLayoutBeforeQuit() async {
+    guard isLayoutPersistEnabled, !isUnitTest, !serverArgs.isReadOnly else { return }
+    persistTask?.cancel()
+    await persistLayoutNow()
 }
 
 @MainActor private func persistLayoutNow() async {
@@ -107,6 +123,10 @@ private let persistDebounce: Duration = .seconds(2)
 /// rather than where the user left off.
 @MainActor func restorePersistedLayout(focusedWorkspaceAtLaunch: String?) async throws {
     guard !isUnitTest, !serverArgs.isReadOnly else { return }
+    defer {
+        isLayoutPersistEnabled = true
+        scheduleLayoutPersist() // record the restored arrangement
+    }
     let decoded = persistedLayoutUrl
         .flatMap { try? Data(contentsOf: $0) }
         .flatMap { try? JSONDecoder().decode(PersistedLayout.self, from: $0) }

@@ -7,6 +7,10 @@ extension WorkspacesContainer {
         if visibleWorkspaceNameOrStale == workspace.name { return true }
         prevVisibleWorkspaceName = visibleWorkspaceNameOrStale
         visibleWorkspaceNameOrStale = workspace.name
+        // Not every change of a monitor's workspace comes from a command (which already persists):
+        // an app activating itself on another workspace, or monitors being rearranged after a display
+        // reconnects. Without this, a restart restores whatever the last command left. (fork)
+        scheduleLayoutPersist()
         return true
     }
 
