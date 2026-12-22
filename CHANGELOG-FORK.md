@@ -26,6 +26,13 @@ The last upstream `main` commit merged into the fork (`1bca9751`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
+## Unreleased
+
+- A restart (including installing an update) brings every monitor back to the workspace it was
+  showing. The layout snapshot is now also saved when a monitor's workspace changes without a
+  command (an app activating itself, displays reconnecting) and right before quitting; before, an
+  update could restore an older arrangement. Fork-original.
+
 ## v1.21 (2026-12-22)
 
 Upstream resync to `1bca9751` (fork PR #125): macOS 27.3 accessibility changes (`fe2dc612`), the
