@@ -26,7 +26,7 @@ The last upstream `main` commit merged into the fork (`1bca9751`) is recorded he
 > older than 1.10 still reports its original `0.20.3-Beta-fork.N` version string internally —
 > only 1.10 was rebuilt under the new scheme.
 
-## Unreleased
+## v1.21 (2026-12-22)
 
 Upstream resync to `1bca9751` (fork PR #125): macOS 27.3 accessibility changes (`fe2dc612`), the
 `AxResult` → `ResOrTimeout` refactor, `resetAccessibility` waiting for its subprocess, native-tabs state
